@@ -160,8 +160,7 @@ export function sprintPlan(p, findings) {
 }
 
 export function audit(p = {}) {
-  const profile = { ...SAMPLE, ...p, agent: { ...SAMPLE.agent, ...(p.agent || {}) } };
-  if (p && p.agent && p.agent.exists === false) profile.agent = { ...p.agent };
+  const profile = { channels: [], listings: [], competitors: [], ...p, agent: { tools: [], permissions: [], ...(p.agent || {}) } };
   const gtm = auditGTM(profile);
   const visibility = auditVisibility(profile);
   const agent = auditAgent(profile);
