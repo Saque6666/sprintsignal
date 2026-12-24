@@ -1,0 +1,7 @@
+const CACHE='sprintsignal-v1.0.0';const ASSETS=["/", "/dashboard", "/audit", "/visibility", "/gtm", "/agent-evals", "/guardrails", "/sprint", "/reports", "/integrations", "/settings", "/profile", "/notifications", "/about", "/contact", "/privacy", "/terms", "/help", "/install", "/offline", "/styles.css?v=1.0.0", "/app.js?v=1.0.0", "/engine.mjs?v=1.0.0", "/manifest.webmanifest", "/icons/icon-192.png"];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);
+if(u.pathname.startsWith('/api/')){e.respondWith(fetch(e.request).catch(()=>new Response(JSON.stringify({error:'offline'}),{status:503,headers:{'Content-Type':'application/json'}}))));return}
+if(/\.(css|js|mjs)$/.test(u.pathname)){e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request)))}return}
+e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request).then(r=>r||caches.match('/offline'))))});

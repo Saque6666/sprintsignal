@@ -1,0 +1,38 @@
+{
+  "name": "SprintSignal \u2014 Get found. Get trusted. Get customers.",
+  "short_name": "SprintSignal",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#052e16",
+  "theme_color": "#052e16",
+  "description": "GTM + AI-visibility sprint and agent eval/guardrail audit for seed startups. By SAQUE.",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Run audit",
+      "url": "/audit"
+    },
+    {
+      "name": "14-day sprint",
+      "url": "/sprint"
+    },
+    {
+      "name": "Eval suite",
+      "url": "/agent-evals"
+    }
+  ]
+}
