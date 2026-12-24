@@ -27,12 +27,16 @@
       "url": "/audit"
     },
     {
-      "name": "14-day sprint",
-      "url": "/sprint"
+      "name": "Design-partner CRM",
+      "url": "/crm"
     },
     {
-      "name": "Eval suite",
-      "url": "/agent-evals"
+      "name": "Citation tracking",
+      "url": "/citations"
+    },
+    {
+      "name": "Eval runner",
+      "url": "/eval-runner"
     }
   ]
 }

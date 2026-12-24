@@ -75,6 +75,26 @@
     {
       "source": "/offline",
       "destination": "/views/offline.html"
+    },
+    {
+      "source": "/citations",
+      "destination": "/views/citations.html"
+    },
+    {
+      "source": "/competitors",
+      "destination": "/views/competitors.html"
+    },
+    {
+      "source": "/outbound",
+      "destination": "/views/outbound.html"
+    },
+    {
+      "source": "/crm",
+      "destination": "/views/crm.html"
+    },
+    {
+      "source": "/eval-runner",
+      "destination": "/views/eval-runner.html"
     }
   ]
 }

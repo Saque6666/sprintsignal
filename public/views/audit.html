@@ -1,12 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Run audit — SprintSignal</title><meta name="description" content="GTM + AI-visibility sprint and agent eval/guardrail audit for seed startups. Get found. Get trusted. Get customers.">
 <meta name="theme-color" content="#052e16"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/icon-192.png">
-<link rel="stylesheet" href="/styles.css?v=1.0.0"></head><body data-page="audit">
+<link rel="stylesheet" href="/styles.css?v=2.0.0"></head><body data-page="audit">
 <header class="top"><a class="logo" href="/"><img src="/icons/icon-192.png" alt="SprintSignal logo"><span>SprintSignal<span class="tagline">Get found. Get trusted. Get customers.</span></span></a>
 <nav><a class="hidem" href="/dashboard">Dashboard</a><a class="hidem" href="/audit">Run audit</a><a class="hidem" href="/about">About</a>
 <button class="iconbtn" id="bell" aria-label="Notifications" onclick="location.href='/notifications'">🔔<span class="badge" id="bellBadge" hidden>0</span></button>
 <a class="iconbtn" href="/profile" aria-label="Profile" style="display:grid;place-items:center">👤</a></nav></header>
-<div class="layout"><aside class="side"><h4>Sprint</h4><a href="/dashboard" class="">📊 Dashboard</a><a href="/audit" class="active">🧭 Run audit</a><a href="/sprint" class="">🏃 14-day sprint</a><h4>Get found</h4><a href="/gtm" class="">🚀 GTM readiness</a><a href="/visibility" class="">🤖 AI visibility</a><h4>Get trusted</h4><a href="/agent-evals" class="">🧪 Agent evals</a><a href="/guardrails" class="">🛡️ Guardrails</a><h4>Control</h4><a href="/reports" class="">📄 Reports</a><a href="/notifications" class="">🔔 Notifications</a><a href="/integrations" class="">🔗 Integrations</a><h4>App</h4><a href="/settings" class="">⚙️ Settings</a><a href="/profile" class="">👤 Profile</a><a href="/help" class="">❓ Help</a><a href="/install" class="">📲 Install app</a></aside><main><h1>🧭 Run your audit</h1><p class="muted">Two minutes. On-device — nothing leaves your browser. Scores GTM readiness, AI visibility and agent trust, then builds your 14-day sprint and eval suite.</p>
+<div class="layout"><aside class="side"><h4>Sprint</h4><a href="/dashboard" class="">📊 Dashboard</a><a href="/audit" class="active">🧭 Run audit</a><a href="/sprint" class="">🏃 14-day sprint</a><h4>Get found</h4><a href="/gtm" class="">🚀 GTM readiness</a><a href="/visibility" class="">🤖 AI visibility</a><a href="/citations" class="">📡 Citation tracking</a><a href="/competitors" class="">⚔️ Competitor compare</a><h4>Get trusted</h4><a href="/agent-evals" class="">🧪 Agent evals</a><a href="/guardrails" class="">🛡️ Guardrails</a><a href="/eval-runner" class="">▶️ Eval runner</a><h4>Pipeline</h4><a href="/outbound" class="">✉️ Outbound templates</a><a href="/crm" class="">🤝 Design-partner CRM</a><h4>Control</h4><a href="/reports" class="">📄 Reports</a><a href="/notifications" class="">🔔 Notifications</a><a href="/integrations" class="">🔗 Integrations</a><h4>App</h4><a href="/settings" class="">⚙️ Settings</a><a href="/profile" class="">👤 Profile</a><a href="/help" class="">❓ Help</a><a href="/install" class="">📲 Install app</a></aside><main><h1>🧭 Run your audit</h1><p class="muted">Three minutes, deeper. On-device — nothing leaves your browser. Scores GTM readiness, AI visibility and agent trust, then builds your 14-day sprint and eval suite.</p>
 <p><button class="btn ghost" id="sampleBtn" type="button">Load sample startup</button></p>
 <form id="auditForm"><div class="card"><h2>Startup</h2><div class="row">
 <div><label for="name">Startup name</label><input id="name" name="name" required></div>
@@ -32,10 +32,25 @@
 <label><input type="checkbox" name="logging"> Audit log</label><label><input type="checkbox" name="spendCap"> Spend / rate cap</label>
 <label><input type="checkbox" name="sandbox"> Sandbox / dry-run</label><label><input type="checkbox" name="handlesPii"> Handles PII</label>
 <label><input type="checkbox" name="handlesPayments"> Handles payments</label></div></div>
+<div class="card" style="margin-top:16px"><h2>Deep audit — proof, pipeline, trust</h2>
+<div class="row"><div><label for="testimonials">Testimonials (count)</label><input id="testimonials" name="testimonials" type="number" min="0"></div>
+<div><label for="logos">Customer logos (count)</label><input id="logos" name="logos" type="number" min="0"></div></div>
+<label for="metric">Quantified outcome metric</label><input id="metric" name="metric" placeholder="Cuts ticket replies by 40% in pilot">
+<div class="row"><div><label for="designPartners">Design partners</label><input id="designPartners" name="designPartners" type="number" min="0"></div>
+<div><label for="payingCustomers">Paying customers</label><input id="payingCustomers" name="payingCustomers" type="number" min="0"></div></div>
+<div class="row"><div><label for="waitlist">Waitlist size</label><input id="waitlist" name="waitlist" type="number" min="0"></div>
+<div><label for="outboundPerWeek">Outbound touches / week</label><input id="outboundPerWeek" name="outboundPerWeek" type="number" min="0"></div></div>
+<div class="row"><div><label for="replyRate">Reply rate %</label><input id="replyRate" name="replyRate" type="number" min="0" max="100"></div>
+<div><label for="soc2">SOC 2</label><select id="soc2" name="soc2"><option value="none">None yet</option><option value="in-progress">In progress</option><option value="certified">Certified</option></select></div></div>
+<label>Proof &amp; trust assets</label><div class="checks">
+<label><input type="checkbox" name="caseStudy"> Case study</label><label><input type="checkbox" name="demoVideo"> Demo video</label>
+<label><input type="checkbox" name="securityPage"> Security page</label><label><input type="checkbox" name="dpa"> DPA available</label>
+<label><input type="checkbox" name="analytics"> Product analytics</label><label><input type="checkbox" name="statusPage"> Status page</label>
+<label><input type="checkbox" name="comparisonPage"> Comparison page</label><label><input type="checkbox" name="changelog"> Changelog</label></div></div>
 <p><button class="btn lime" type="submit">Run audit →</button></p></form></main></div>
 <footer><div class="cols"><div><strong style="color:#fff;font-size:1.2rem">📈 SprintSignal</strong><p>GTM + AI-visibility sprint and agent eval/guardrail audit for seed startups. Customers, reliability and cheaper trust — not another chatbot.</p><p><strong>SAQUE</strong></p></div>
-<div><h4>Product</h4><a href="/dashboard">Dashboard</a><a href="/audit">Run audit</a><a href="/sprint">14-day sprint</a><a href="/agent-evals">Agent evals</a><a href="/install">Install app</a></div>
+<div><h4>Product</h4><a href="/dashboard">Dashboard</a><a href="/audit">Run audit</a><a href="/sprint">14-day sprint</a><a href="/agent-evals">Agent evals</a><a href="/citations">Citation tracking</a><a href="/crm">Design-partner CRM</a><a href="/outbound">Outbound templates</a><a href="/install">Install app</a></div>
 <div><h4>Support</h4><a href="/help">Help &amp; FAQ</a><a href="/contact">Contact</a><a href="/about">About</a></div>
 <div><h4>Company &amp; legal</h4><a href="/privacy">Privacy</a><a href="/terms">Terms</a><p>© 2026 SprintSignal · SAQUE. All rights reserved.</p></div></div></footer>
-<nav class="bottomnav"><a href="/dashboard" class="">📊<br>Home</a><a href="/audit" class="active">🧭<br>Audit</a><a href="/sprint" class="">🏃<br>Sprint</a><a href="/visibility" class="">🤖<br>Visibility</a><a href="/agent-evals" class="">🧪<br>Evals</a></nav>
-<script type="module" src="/app.js?v=1.0.0"></script></body></html>
+<nav class="bottomnav"><a href="/dashboard">📊<br>Home</a><a href="/audit">🧭<br>Audit</a><a href="/crm">🤝<br>CRM</a><a href="/citations">📡<br>Citations</a><a href="/eval-runner">▶️<br>Evals</a></nav>
+<script type="module" src="/app.js?v=2.0.0"></script></body></html>

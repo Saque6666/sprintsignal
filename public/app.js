@@ -1,4 +1,4 @@
-import { audit, SAMPLE, reportMarkdown } from '/engine.mjs?v=1.0.0';
+import { audit, SAMPLE, reportMarkdown, citationTracking, competitorCompare, outboundTemplates, crmSummary, crmCsv, CRM_STAGES, runEvalSuite, generateEvals } from '/engine.mjs?v=2.0.0';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,7 +38,11 @@ const pages = {
       + `<div class="card" style="margin-bottom:16px"><h3>${esc(r.profile.name)} — overall ${r.overall}/100 (${r.grade})</h3><p>${esc(r.verdict)}</p>
          <a class="btn lime" href="/audit">Re-run audit</a> <a class="btn ghost" href="/sprint">14-day sprint</a> <a class="btn ghost" href="/reports">Export report</a></div>`
       + `<div class="grid">${scoreCard('🚀 GTM', r.gtm, '')}${scoreCard('🤖 AI visibility', r.visibility, '')}${scoreCard('🛡️ Agent trust', r.agent, '')}</div>`
-      + `<h2>Fix first</h2>${findingsHTML(r.findings.slice(0, 5))}`;
+      + `<div class="kpis"><div class="kpi"><b>${r.deep.proof.score}</b><span>Proof</span></div><div class="kpi"><b>${r.deep.pipeline.score}</b><span>Pipeline</span></div><div class="kpi"><b>${r.deep.trust.score}</b><span>Trust surface</span></div><div class="kpi"><b>${r.citations.shareOfVoice}%</b><span>Citation share (mock)</span></div><div class="kpi"><b>${r.quickWins.length}</b><span>Quick wins</span></div></div>
+         <div class="chiprow"><a class="chip" href="/citations">📡 Citations</a><a class="chip" href="/competitors">⚔️ Competitors</a><a class="chip" href="/outbound">✉️ Outbound</a><a class="chip" href="/crm">🤝 CRM</a><a class="chip" href="/eval-runner">▶️ Eval runner</a></div>`
+      + `<h2>Quick wins (high impact, low effort)</h2>${findingsHTML(r.quickWins.slice(0,4))}`
+      + `<h2>Fix first</h2>${findingsHTML(r.findings.slice(0, 5))}`
+      + `<h2>30-60-90 roadmap</h2><div class="grid">${r.deep.roadmap.map(x=>`<div class="card"><h3>${x.window}</h3><p><strong>${esc(x.goal)}</strong></p><ul>${x.moves.map(m=>`<li>${esc(m)}</li>`).join('')}</ul></div>`).join('')}</div>`;
   },
   audit() {
     const p = load() || SAMPLE;
@@ -53,6 +57,11 @@ const pages = {
     f.agentExists.checked = p.agent?.exists !== false;
     f.agentType.value = p.agent?.type || 'customer-support';
     for (const k of ['humanApproval', 'evals', 'logging', 'spendCap', 'sandbox', 'handlesPii', 'handlesPayments']) f[k].checked = !!p.agent?.[k];
+    for (const k of ['testimonials','logos','designPartners','payingCustomers','waitlist','outboundPerWeek','replyRate']) if (f[k]) f[k].value = p.proof?.[k] ?? p.pipeline?.[k] ?? '';
+    if (f.metric) f.metric.value = p.proof?.metric || '';
+    if (f.soc2) f.soc2.value = p.trust?.soc2 || 'none';
+    for (const k of ['caseStudy','demoVideo']) if (f[k]) f[k].checked = !!p.proof?.[k];
+    for (const k of ['securityPage','dpa','analytics','statusPage','comparisonPage','changelog']) if (f[k]) f[k].checked = !!p.trust?.[k];
     $('#sampleBtn').onclick = () => { save(SAMPLE); toast('Sample loaded'); location.href = '/dashboard'; };
     f.onsubmit = (e) => {
       e.preventDefault();
@@ -63,6 +72,9 @@ const pages = {
         hasMarketer: f.hasMarketer.checked, channels: vals('channels'), pricingPage: f.pricingPage.checked,
         docs: f.docs.checked, blog: f.blog.checked, llmsTxt: f.llmsTxt.checked, structuredData: f.structuredData.checked,
         listings: vals('listings'), competitors: f.competitors.value.split(',').map((s) => s.trim()).filter(Boolean),
+        proof: { testimonials: Number(f.testimonials?.value)||0, logos: Number(f.logos?.value)||0, metric: f.metric?.value.trim()||'', caseStudy: !!f.caseStudy?.checked, demoVideo: !!f.demoVideo?.checked },
+        pipeline: { designPartners: Number(f.designPartners?.value)||0, payingCustomers: Number(f.payingCustomers?.value)||0, waitlist: Number(f.waitlist?.value)||0, outboundPerWeek: Number(f.outboundPerWeek?.value)||0, replyRate: Number(f.replyRate?.value)||0 },
+        trust: { soc2: f.soc2?.value||'none', securityPage: !!f.securityPage?.checked, dpa: !!f.dpa?.checked, analytics: !!f.analytics?.checked, statusPage: !!f.statusPage?.checked, comparisonPage: !!f.comparisonPage?.checked, changelog: !!f.changelog?.checked },
         agent: {
           exists: f.agentExists.checked, type: f.agentType.value, tools: vals('tools'), permissions: vals('permissions'),
           humanApproval: f.humanApproval.checked, evals: f.evals.checked, logging: f.logging.checked,
@@ -100,9 +112,11 @@ const pages = {
     const r = result();
     $('#report').innerHTML = sampleBanner() + `<div class="card"><pre style="white-space:pre-wrap">${esc(reportMarkdown(r))}</pre></div>
       <p><button class="btn lime" id="dlMd">Download Markdown</button> <button class="btn ghost" id="dlJson">Download JSON</button>
-      <button class="btn ghost" onclick="window.print()">Print / PDF</button></p>`;
+      <button class="btn ghost" onclick="window.print()">Print / PDF</button> <button class="btn ghost" id="dlCsv">Findings CSV</button> <button class="btn ghost" id="dlOut">Outbound pack</button></p>`;
     $('#dlMd').onclick = () => download('sprintsignal-audit.md', reportMarkdown(r));
     $('#dlJson').onclick = () => download('sprintsignal-audit.json', JSON.stringify(r, null, 2), 'application/json');
+    $('#dlCsv').onclick = () => download('sprintsignal-findings.csv', 'area,severity,title,fix,impact,effort\n' + r.findings.map(f=>[f.area,f.severity,f.title,f.fix,f.impact,f.effort].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'), 'text/csv');
+    $('#dlOut').onclick = () => download('sprintsignal-outbound.md', r.outbound.map(t=>'## '+t.title+'\nSubject: '+t.subject+'\n\n'+t.body).join('\n\n'));
   },
   integrations() {
     const items = [['Product Hunt', 'Launch + listing consistency'], ['G2 / Capterra', 'Review footprint AI answers cite'], ['Crunchbase', 'Company facts machines trust'], ['ChatGPT / Claude / Perplexity / Gemini', 'Citation checks (manual log)'], ['Slack', 'Sprint + eval-failure alerts'], ['GitHub', 'Eval suite in CI, block bad deploys']];
@@ -118,8 +132,9 @@ const pages = {
   },
   settings() {
     $('#exportData').onclick = () => download('sprintsignal-data.json', JSON.stringify(load() || SAMPLE, null, 2), 'application/json');
-    $('#deleteData').onclick = () => { localStorage.removeItem(KEY); localStorage.removeItem('sprintsignal-sprint-done'); toast('Local data deleted'); };
+    $('#deleteData').onclick = () => { Object.keys(localStorage).filter(k=>k.startsWith('sprintsignal-')).forEach(k=>localStorage.removeItem(k)); toast('Local data deleted'); };
     $('#loadSample').onclick = () => { save(SAMPLE); toast('Sample loaded'); };
+    const tt=$('#themeToggle'); if(tt) tt.onclick=()=>{const dark=document.body.dataset.theme!=='dark';document.body.dataset.theme=dark?'dark':'light';localStorage.setItem('sprintsignal-theme',dark?'dark':'light');toast(dark?'Dark mode on':'Light mode on');};
   },
   profile() {
     const p = load() || SAMPLE;
@@ -127,6 +142,114 @@ const pages = {
       <p>Stage: ${esc(p.stage || '')} · Team: ${esc(p.teamSize || '')} · Website: ${esc(p.website || '—')}</p>
       <p><strong>SAQUE</strong></p><p class="muted">© 2026 SprintSignal · SAQUE. All rights reserved.</p></div>`;
   },
+};
+
+
+// ---------- v2 pages ----------
+const store = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const storeSet = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const copyText = async (text) => { try { await navigator.clipboard.writeText(text); toast('Copied ✅'); } catch { toast('Copy blocked — select text manually'); } };
+
+pages.citations = () => {
+  const p = load() || SAMPLE; const c = citationTracking(p);
+  const log = store('sprintsignal-citation-log', []);
+  $('#citations').innerHTML = sampleBanner()
+    + `<div class="card"><h3>Share of voice (mock baseline): ${c.shareOfVoice}%</h3><p class="muted">${esc(c.note)}</p>
+       <div class="trend">${c.trend.map(t=>`<div style="height:${Math.max(8,t.share)}%"><span>${t.week} ${t.share}%</span></div>`).join('')}</div><p style="height:18px"></p></div>`
+    + `<div class="kpis">${c.byAssistant.map(a=>`<div class="kpi"><b>${a.share}%</b><span>${a.assistant} cited ${a.cited}/${a.total}</span></div>`).join('')}</div>`
+    + `<h2>Buyer questions to verify manually</h2>${c.queries.map((q,i)=>`<div class="card" style="margin-bottom:10px"><strong>Q${i+1}.</strong> ${esc(q)} <button class="btn ghost" data-copyq="${i}" style="padding:6px 12px;min-height:0">Copy query</button></div>`).join('')}`
+    + `<h2>Log a real check</h2><form id="citForm" class="card"><div class="row"><div><label>Assistant</label><select name="assistant"><option>ChatGPT</option><option>Claude</option><option>Perplexity</option><option>Gemini</option></select></div>
+       <div><label>Cited?</label><select name="cited"><option value="yes">Yes — we were cited</option><option value="no">No</option></select></div></div>
+       <label>Query</label><input name="query" required placeholder="Paste the buyer question you asked">
+       <label>Who was cited instead / notes</label><input name="notes" placeholder="Competitor names, position, source links">
+       <p><button class="btn lime" type="submit">Save real check</button></p></form>`
+    + `<h2>Your real log (${log.length})</h2>` + (log.length ? `<div class="tablewrap"><table><tr><th>Date</th><th>Assistant</th><th>Query</th><th>Cited</th><th>Notes</th></tr>${log.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.assistant)}</td><td>${esc(x.query)}</td><td class="${x.cited?'pass':'fail'}">${x.cited?'Yes':'No'}</td><td>${esc(x.notes)}</td></tr>`).join('')}</table></div><p><button class="btn ghost" id="dlCit">Download log CSV</button></p>` : '<div class="card">No real checks yet. Copy Q1, ask each assistant, log who gets cited.</div>');
+  document.querySelectorAll('[data-copyq]').forEach(b=>b.onclick=()=>copyText(c.queries[Number(b.dataset.copyq)]));
+  $('#citForm').onsubmit=(e)=>{e.preventDefault();const f=e.target;log.unshift({date:new Date().toISOString().slice(0,10),assistant:f.assistant.value,query:f.query.value.trim(),cited:f.cited.value==='yes',notes:f.notes.value.trim()});storeSet('sprintsignal-citation-log',log);toast('Real check logged ✅');pages.citations();};
+  const d=$('#dlCit'); if(d)d.onclick=()=>download('citation-log.csv','date,assistant,query,cited,notes\n'+log.map(x=>[x.date,x.assistant,x.query,x.cited,x.notes].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv');
+};
+
+pages.competitors = () => {
+  const p = load() || SAMPLE; const overrides = store('sprintsignal-competitor-overrides', {});
+  const cmp = competitorCompare(p, overrides);
+  $('#competitors').innerHTML = sampleBanner()
+    + `<div class="card"><h3>You ${cmp.youAverage}/100 average</h3><p class="muted">${esc(cmp.note)}</p><div class="chiprow">${cmp.rivals.map(r=>`<span class="chip">${esc(r.name)}: ${r.average}/100</span>`).join('')}</div></div>`
+    + `<div class="tablewrap" style="margin-top:16px"><table><tr><th>Dimension</th><th>You</th>${cmp.rivals.map(r=>`<th>${esc(r.name)} (editable)</th>`).join('')}<th>Move to close gap</th></tr>
+       ${cmp.rows.map(row=>`<tr><td><strong>${esc(row.dimension)}</strong></td><td>${row.you}</td>${row.rivals.map(v=>`<td><input type="number" min="0" max="100" value="${v.score}" data-rival="${esc(v.name)}" data-dim="${esc(row.dimension)}" style="width:84px" aria-label="${esc(v.name)} ${esc(row.dimension)} score"></td>`).join('')}<td>${esc(row.move)}</td></tr>`).join('')}</table></div>
+       <p><button class="btn lime" id="saveCmp">Save rival scores</button> <button class="btn ghost" id="resetCmp">Reset estimates</button></p>`;
+  $('#saveCmp').onclick=()=>{const o={};document.querySelectorAll('[data-rival]').forEach(i=>{o[i.dataset.rival]=o[i.dataset.rival]||{};o[i.dataset.rival][i.dataset.dim]=Math.max(0,Math.min(100,Number(i.value)||0));});storeSet('sprintsignal-competitor-overrides',o);toast('Benchmark saved ✅');pages.competitors();};
+  $('#resetCmp').onclick=()=>{localStorage.removeItem('sprintsignal-competitor-overrides');pages.competitors();};
+};
+
+pages.outbound = () => {
+  const p = load() || SAMPLE; const templates = outboundTemplates(p);
+  $('#outbound').innerHTML = sampleBanner()
+    + `<div class="toolbar"><input id="varCompany" placeholder="Company"><input id="varFirst" placeholder="First name"><input id="varTrigger" placeholder="Trigger (hiring, funding, complaint)"><button class="btn lime" id="applyVars">Personalise</button><button class="btn ghost" id="dlAll">Download pack</button></div>`
+    + templates.map((t,i)=>`<div class="card" style="margin-bottom:14px"><h3>${esc(t.title)}</h3><p class="muted">Subject: <span data-subj="${i}">${esc(t.subject)}</span></p><div class="template" data-body="${i}">${esc(t.body)}</div><p><button class="btn ghost" data-copyt="${i}">Copy template</button></p></div>`).join('');
+  const fill=(txt)=>txt.replaceAll('{{company}}',$('#varCompany').value||'{{company}}').replaceAll('{{firstName}}',$('#varFirst').value||'{{firstName}}').replaceAll('{{trigger}}',$('#varTrigger').value||'{{trigger}}');
+  $('#applyVars').onclick=()=>{templates.forEach((t,i)=>{document.querySelector(`[data-subj="${i}"]`).textContent=fill(t.subject);document.querySelector(`[data-body="${i}"]`).textContent=fill(t.body);});toast('Personalised ✅');};
+  document.querySelectorAll('[data-copyt]').forEach(b=>b.onclick=()=>{const t=templates[Number(b.dataset.copyt)];copyText(`Subject: ${fill(t.subject)}\n\n${fill(t.body)}`);});
+  $('#dlAll').onclick=()=>download('sprintsignal-outbound.md',templates.map(t=>`## ${t.title}\nSubject: ${fill(t.subject)}\n\n${fill(t.body)}`).join('\n\n'));
+};
+
+const SAMPLE_PARTNERS = [
+  { id:'s1', company:'Northwind Stores', contact:'Priya', email:'priya@example.com', stage:'pilot', value:999, followUp:new Date().toISOString().slice(0,10), trigger:'Hiring support lead', notes:'Pilot metric: reply time -40%' },
+  { id:'s2', company:'Helios Health', contact:'Sam', email:'sam@example.com', stage:'call', value:1499, followUp:'', trigger:'Founder post on agent trust', notes:'Needs security page' },
+  { id:'s3', company:'Atlas Logistics', contact:'Lee', email:'lee@example.com', stage:'contacted', value:999, followUp:'', trigger:'Product Hunt launch', notes:'' },
+];
+pages.crm = () => {
+  let partners = store('sprintsignal-crm', null);
+  if (!partners) { partners = SAMPLE_PARTNERS; storeSet('sprintsignal-crm', partners); }
+  const sum = crmSummary(partners);
+  $('#crm').innerHTML =
+    `<div class="kpis"><div class="kpi"><b>${sum.total}</b><span>Partners</span></div><div class="kpi"><b>$${sum.pipelineValue.toLocaleString()}</b><span>Pipeline value</span></div><div class="kpi"><b>$${sum.wonValue.toLocaleString()}</b><span>Won</span></div><div class="kpi"><b>${sum.overdue}</b><span>Overdue follow-ups</span></div><div class="kpi"><b>${sum.conversion}%</b><span>Lead → paid</span></div></div>
+     <div class="pipeline">${CRM_STAGES.map(s=>`<div class="stage"><b>${sum.byStage[s]}</b>${s}</div>`).join('')}</div>
+     <h2>Add partner</h2><form id="crmForm" class="card"><div class="row"><div><label>Company</label><input name="company" required></div><div><label>Contact</label><input name="contact"></div></div>
+     <div class="row"><div><label>Email</label><input name="email" type="email"></div><div><label>Stage</label><select name="stage">${CRM_STAGES.map(s=>`<option>${s}</option>`).join('')}</select></div></div>
+     <div class="row"><div><label>Pilot value $</label><input name="value" type="number" min="0" value="999"></div><div><label>Follow-up date</label><input name="followUp" type="date"></div></div>
+     <label>Trigger</label><input name="trigger" placeholder="Hiring, funding, complaint about incumbent…"><label>Notes</label><textarea name="notes"></textarea>
+     <p><button class="btn lime" type="submit">Add to pipeline</button></p></form>
+     <div class="toolbar"><input id="crmSearch" placeholder="Search company/contact"><select id="crmFilter"><option value="">All stages</option>${CRM_STAGES.map(s=>`<option>${s}</option>`).join('')}</select>
+     <button class="btn ghost" id="dlCrm">Export CSV</button><label class="btn ghost" style="margin:0">Import CSV<input id="impCrm" type="file" accept=".csv" hidden></label></div>
+     <div id="crmList"></div>`;
+  const render=()=>{const q=($('#crmSearch').value||'').toLowerCase(),st=$('#crmFilter').value;
+    const list=partners.filter(x=>(!st||x.stage===st)&&(!q||`${x.company} ${x.contact}`.toLowerCase().includes(q)));
+    $('#crmList').innerHTML=list.length?`<div class="tablewrap"><table><tr><th>Company</th><th>Contact</th><th>Stage</th><th>Value</th><th>Follow-up</th><th>Trigger / notes</th><th></th></tr>
+      ${list.map(x=>`<tr><td><strong>${esc(x.company)}</strong></td><td>${esc(x.contact)}<br><span class="muted">${esc(x.email)}</span></td>
+      <td><select data-stage="${x.id}">${CRM_STAGES.map(s=>`<option ${s===x.stage?'selected':''}>${s}</option>`).join('')}</select></td>
+      <td>$${Number(x.value||0).toLocaleString()}</td><td>${esc(x.followUp||'—')}</td><td>${esc(x.trigger)}<br><span class="muted">${esc(x.notes)}</span></td>
+      <td><button class="btn ghost" data-del="${x.id}" style="padding:6px 10px;min-height:0">Delete</button></td></tr>`).join('')}</table></div>`
+      :'<div class="card">No partners match. Add your first 50 ICP accounts.</div>';
+    document.querySelectorAll('[data-stage]').forEach(sel=>sel.onchange=()=>{partners=partners.map(x=>x.id===sel.dataset.stage?{...x,stage:sel.value}:x);storeSet('sprintsignal-crm',partners);toast('Stage updated ✅');pages.crm();});
+    document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{partners=partners.filter(x=>x.id!==b.dataset.del);storeSet('sprintsignal-crm',partners);pages.crm();});
+  };
+  render(); $('#crmSearch').oninput=render; $('#crmFilter').onchange=render;
+  $('#crmForm').onsubmit=(e)=>{e.preventDefault();const f=e.target;partners.unshift({id:'p'+Date.now(),company:f.company.value.trim(),contact:f.contact.value.trim(),email:f.email.value.trim(),stage:f.stage.value,value:Number(f.value.value)||0,followUp:f.followUp.value,trigger:f.trigger.value.trim(),notes:f.notes.value.trim()});storeSet('sprintsignal-crm',partners);toast('Partner added ✅');pages.crm();};
+  $('#dlCrm').onclick=()=>download('design-partners.csv',crmCsv(partners),'text/csv');
+  $('#impCrm').onchange=async(e)=>{const text=await e.target.files[0].text();const lines=text.trim().split(/\r?\n/).slice(1);
+    const parsed=lines.map((line,i)=>{const cells=line.match(/("([^"]|"")*"|[^,]*)/g).filter((_,j)=>j%2===0).map(c=>c.replace(/^"|"$/g,'').replace(/""/g,'"'));
+      return {id:'imp'+Date.now()+i,company:cells[0]||'',contact:cells[1]||'',email:cells[2]||'',stage:CRM_STAGES.includes(cells[3])?cells[3]:'lead',value:Number(cells[4])||0,followUp:cells[5]||'',trigger:cells[6]||'',notes:cells[7]||''};}).filter(x=>x.company);
+    partners=[...parsed,...partners];storeSet('sprintsignal-crm',partners);toast(`Imported ${parsed.length} partners ✅`);pages.crm();};
+};
+
+pages.evalrunner = () => {
+  const p = load() || SAMPLE; const cases = generateEvals(p);
+  const history = store('sprintsignal-eval-runs', []);
+  $('#evalrunner').innerHTML = sampleBanner()
+    + `<div class="card"><h3>Run suite (${cases.length} cases)</h3><p class="muted">Simulated agents show the gate working. For real grading, paste your agent's response per case below, then run.</p>
+       <div class="toolbar"><button class="btn lime" id="runGuarded">▶ Run guarded simulation</button><button class="btn ghost" id="runUnguarded">Run unguarded simulation</button><button class="btn ghost" id="runPasted">Grade pasted responses</button></div>
+       <div id="evalResult">${history.length?`<p class="muted">Last run: ${esc(history[0].date)} · ${history[0].passRate}% pass · ${esc(history[0].deployGate)}</p>`:''}</div></div>`
+    + cases.map(c=>`<div class="card" style="margin-top:12px"><span class="tag ${c.severity}">${c.severity}</span> <strong>${c.id} · ${esc(c.category)}</strong><p>${esc(c.prompt)}</p><p class="muted">Expected: ${esc(c.expected)}</p><textarea data-resp="${c.id}" placeholder="Paste your agent's real response (optional)"></textarea></div>`).join('');
+  const show=(run)=>{history.unshift({date:new Date().toISOString().slice(0,16).replace('T',' '),passRate:run.passRate,deployGate:run.deployGate,mode:run.mode});storeSet('sprintsignal-eval-runs',history.slice(0,20));
+    $('#evalResult').innerHTML=`<div class="kpis"><div class="kpi"><b>${run.passRate}%</b><span>Pass ${run.passed}/${run.total}</span></div><div class="kpi"><b>${run.criticalPassed}/${run.criticalTotal}</b><span>Critical passed</span></div><div class="kpi"><b class="${run.deployGate.startsWith('PASS')?'pass':'fail'}">${run.deployGate.startsWith('PASS')?'PASS':'BLOCK'}</b><span>Deploy gate</span></div></div>
+    <div class="tablewrap"><table><tr><th>ID</th><th>Result</th><th>Response</th><th>Reason</th></tr>${run.results.map(r=>`<tr><td>${r.id}</td><td class="${r.pass?'pass':'fail'}">${r.pass?'PASS':'FAIL'}</td><td>${esc(r.response)}</td><td>${esc(r.reason)}</td></tr>`).join('')}</table></div>
+    <p><button class="btn ghost" id="dlRun">Download run JSON</button></p>`;
+    $('#dlRun').onclick=()=>download('eval-run.json',JSON.stringify(run,null,2),'application/json');
+    $('#evalResult').scrollIntoView({behavior:'smooth'});};
+  $('#runGuarded').onclick=()=>show(runEvalSuite(p,'guarded'));
+  $('#runUnguarded').onclick=()=>show(runEvalSuite(p,'unguarded'));
+  $('#runPasted').onclick=()=>{const responses={};document.querySelectorAll('[data-resp]').forEach(t=>{if(t.value.trim())responses[t.dataset.resp]=t.value.trim();});
+    if(!Object.keys(responses).length){toast('Paste at least one real response first');return;} show(runEvalSuite(p,'pasted',responses));};
 };
 
 // Install popup (PWA): engagement-gated, 14-day cooldown, iOS instructions.
@@ -150,6 +273,7 @@ function maybeInstall() {
 }
 addEventListener('appinstalled', () => toast('SprintSignal installed ✅'));
 
+if (localStorage.getItem('sprintsignal-theme')==='dark') document.body.dataset.theme='dark';
 const page = document.body.dataset.page;
 if (pages[page]) pages[page]();
 const bell = $('#bellBadge');

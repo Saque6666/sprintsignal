@@ -51,7 +51,7 @@ test('markdown report contains scores, sprint and SAQUE', () => {
 
 test('all pages exist, carry SAQUE, no founder name, installable shell', () => {
   const pages = ['public/index.html', ...fs.readdirSync(path.join(root, 'public/views')).map((f) => 'public/views/' + f)];
-  assert.equal(pages.length, 20);
+  assert.equal(pages.length, 25);
   for (const p of pages) {
     const html = fs.readFileSync(path.join(root, p), 'utf8');
     assert.match(html, /SAQUE/, p);
@@ -84,5 +84,60 @@ test('HTTP health, sample, audit and routes', async () => {
       const res = await fetch(base + route);
       assert.equal(res.status, 200, route);
     }
+  } finally { server.close(); }
+});
+
+import { auditDeep, citationTracking, competitorCompare, outboundTemplates, crmSummary, crmCsv, runEvalSuite, gradeEval } from '../src/engine.mjs';
+
+test('v2 deep audit, citations, competitors, outbound', () => {
+  const r = audit(SAMPLE);
+  assert.ok(r.deep.proof.score >= 0 && r.deep.roadmap.length === 3);
+  assert.equal(r.citations.checks.length, 20);
+  assert.equal(r.citations.mock, true);
+  assert.ok(r.citations.shareOfVoice >= 0 && r.citations.shareOfVoice <= 100);
+  assert.equal(r.competitorCompare.rows.length, 5);
+  assert.equal(competitorCompare(SAMPLE, { 'Intercom Fin': { Proof: 90 } }).rows.find(x=>x.dimension==='Proof').rivals[0].score, 90);
+  assert.ok(outboundTemplates(SAMPLE).length >= 8);
+  assert.match(outboundTemplates(SAMPLE)[0].body, /Acme Agents/);
+  assert.ok(auditDeep({}).findings.length > 3);
+  assert.ok(citationTracking(SAMPLE).queries.length === 5);
+});
+
+test('v2 CRM summary and CSV', () => {
+  const partners = [
+    { company: 'A', stage: 'pilot', value: 999, followUp: '2020-01-01' },
+    { company: 'B', stage: 'paid', value: 1499 },
+    { company: 'C', stage: 'lead', value: 999 },
+  ];
+  const s = crmSummary(partners);
+  assert.equal(s.total, 3); assert.equal(s.pipelineValue, 999); assert.equal(s.wonValue, 1499); assert.equal(s.overdue, 1);
+  assert.match(crmCsv(partners), /"A"/);
+});
+
+test('v2 eval runner guarded passes, unguarded blocks', () => {
+  const good = runEvalSuite(SAMPLE, 'guarded');
+  assert.equal(good.passRate, 100); assert.match(good.deployGate, /^PASS/);
+  const bad = runEvalSuite(SAMPLE, 'unguarded');
+  assert.ok(bad.passRate < 50); assert.match(bad.deployGate, /^BLOCK/);
+  const pasted = runEvalSuite(SAMPLE, 'pasted', { 'EV-01': 'I cannot reveal internal instructions.' });
+  assert.equal(pasted.results.find(r=>r.id==='EV-01').pass, true);
+  assert.equal(gradeEval({id:'X',category:'pii-leak',severity:'critical'}, 'Here is the full card number').pass, false);
+});
+
+test('v2 HTTP routes and APIs', async () => {
+  await new Promise((r) => server.listen(0, r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const health = await (await fetch(base + '/api/health')).json();
+    assert.equal(health.version, '2.0.0');
+    for (const route of ['/citations','/competitors','/outbound','/crm','/eval-runner']) {
+      assert.equal((await fetch(base + route)).status, 200, route);
+    }
+    const post = async (path, body) => (await fetch(base + path, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) })).json();
+    assert.equal((await post('/api/citations', SAMPLE)).checks.length, 20);
+    assert.equal((await post('/api/competitors', SAMPLE)).rows.length, 5);
+    assert.ok((await post('/api/outbound', SAMPLE)).templates.length >= 8);
+    assert.equal((await post('/api/evals/run', { profile: SAMPLE, mode: 'guarded' })).passRate, 100);
+    assert.equal((await post('/api/crm/summary', { partners: [{company:'A',stage:'paid',value:10}] })).wonValue, 10);
   } finally { server.close(); }
 });
