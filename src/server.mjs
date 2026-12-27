@@ -7,7 +7,7 @@ import { AccountStore } from './accounts.mjs';
 import { DataStore } from './data-store.mjs';
 import { createBlobClientFromEnv, BLOB_KEYS } from './blob-store.mjs';
 
-const VERSION = '3.1.2';
+const VERSION = '3.2.0';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
 const citationLogPath = path.join(dataDir, 'citation-log.json');

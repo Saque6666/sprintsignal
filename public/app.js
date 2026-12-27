@@ -1,4 +1,4 @@
-import { audit, SAMPLE, reportMarkdown, outboundTemplates, crmSummary, crmCsv, CRM_STAGES, runEvalSuite, generateEvals } from '/engine.mjs?v=3.1.2';
+import { audit, SAMPLE, reportMarkdown, outboundTemplates, crmSummary, crmCsv, CRM_STAGES, runEvalSuite, generateEvals } from '/engine.mjs?v=3.2.0';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -203,7 +203,7 @@ const pages = {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.error || 'Could not create account'); return; }
       localStorage.setItem(TOKEN_KEY, d.token);
-      $('#pairingBox').innerHTML = `<div class="card" style="border:2px solid #4F46E5"><h3>⚠️ Save this pairing code — shown once only</h3>
+      $('#pairingBox').innerHTML = `<div class="card" style="border:2px solid #C9A227"><h3>⚠️ Save this pairing code — shown once only</h3>
         <p>Account ID: <strong>${esc(d.account.id)}</strong></p><p>Pairing code: <strong style="font-size:1.4rem">${esc(d.pairingCode)}</strong></p>
         <p class="muted">You need both to sign in on another device. There is no password reset and the code cannot be recovered.</p>
         <p><button class="btn" id="copyPairing" type="button">Copy pairing code</button></p></div>`;

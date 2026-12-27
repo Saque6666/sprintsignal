@@ -6,6 +6,10 @@ GTM + AI-visibility sprint and agent eval/guardrail audit for seed startups — 
 solution new startups are looking for (Dec 2026 research: distribution crisis, AI-answer
 citations, agent reliability). By **SAQUE**.
 
+## What's new in v3.2.0
+- **Black + gold luxury redesign**: the indigo/blue design system is gone entirely — black (#0A0A0A), warm paper white (#FAF9F6) and gold (#C9A227, dark gold #D4AF37 in dark mode) throughout, with new black + gold logo icons. Primary buttons are gold with dark text (8.18:1 contrast). No blue, indigo, cyan or violet anywhere in the CSS, pages, JS, manifest or icons.
+- **CSS regression guard kept**: the comment-balance / brace-balance test from v3.1.2 still runs, so a broken stylesheet can never silently swallow the design system again.
+
 ## What's new in v3.0.0
 - **Real accounts**: pairing-code sign-in (no passwords, no email provider) — create an account, get an account ID + pairing code shown once, sign in on any device. Sessions last 30 days; login is rate-limited (5 attempts / 5 min). API: `POST /api/accounts`, `POST /api/accounts/login`, `GET /api/session`, `POST /api/accounts/logout`.
 - **Real server-side data**: profile, audits, sprint progress, CRM partners, citation log, eval runs and activity log now persist server-side (`GET`/`PUT /api/data`, `GET /api/data/export`) — the server is the source of truth, not just localStorage.

@@ -43,8 +43,8 @@ test('design system survives comment-stripping, as a browser sees it', () => {
   for (const rule of [':root{', 'body{', '.top{', '.hero', '.btn{', '.card', '.grid', '.side']) {
     assert.ok(visible.includes(rule), `rule ${rule} is missing after comment-stripping — likely inside an unclosed comment`);
   }
-  assert.ok(visible.includes('--ink:#0B1220'), ':root --ink token not visible to browser');
-  assert.ok(visible.includes('--accent:#4F46E5'), ':root --accent token not visible to browser');
+  assert.ok(visible.includes('--ink:#0A0A0A'), ':root --ink token not visible to browser');
+  assert.ok(visible.includes('--accent:#C9A227'), ':root --accent token not visible to browser');
 });
 
 test('stylesheet braces and parens are balanced', () => {
