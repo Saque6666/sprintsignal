@@ -10,7 +10,7 @@ const css = fs.readFileSync(path.join(root, 'public/styles.css'), 'utf8');
 const pages = ['public/index.html', ...fs.readdirSync(path.join(root, 'public/views')).map((f) => 'public/views/' + f)];
 
 const FORBIDDEN_GREEN = ['#a3e635', '#052e16', '#14532d', '#65a30d', '#f4f7ec', '#f7fee7', '#d9f99d', '#ecfccb', '#bef264', '#e7f3cf'];
-// Every blue/indigo/cyan/violet token from the v3.1 design — none may survive in v3.2.0.
+// Every blue/indigo/cyan/violet token from the v3.1 design — none may survive in v3.2.1.
 const FORBIDDEN_BLUE = ['#4f46e5', '#4338ca', '#6366f1', '#0891b2', '#eef2ff', '#818cf8', '#a5b4fc', '#1e1b4b', '#c7d2fe', '#e0f2fe', '#075985', '#0b1220', '#111a2e', '#1e293b', '#0f172a', '#475569', '#94a3b8', '#e2e8f0', '#f1f5f9', '#f8fafc', '#cbd5e1', '#60a5fa', '#3b82f6', '#2563eb', '#1d4ed8', '#dbeafe', '#eff6ff'];
 const FORBIDDEN = [...FORBIDDEN_GREEN, ...FORBIDDEN_BLUE];
 
@@ -55,11 +55,11 @@ test('light and dark theme blocks exist', () => {
   assert.match(css, /body\[data-theme="dark"\]\{[^}]*--accent-text:#E8C874/);
 });
 
-test('all pages reference styles.css with ?v=3.2.0 and black theme-color', () => {
+test('all pages reference styles.css with ?v=3.2.1 and black theme-color', () => {
   assert.equal(pages.length, 25);
   for (const p of pages) {
     const html = fs.readFileSync(path.join(root, p), 'utf8');
-    assert.ok(html.includes('/styles.css?v=3.2.0'), `${p} missing styles.css?v=3.2.0`);
+    assert.ok(html.includes('/styles.css?v=3.2.1'), `${p} missing styles.css?v=3.2.1`);
     assert.ok(html.includes('content="#0A0A0A"'), `${p} missing black theme-color`);
     assert.doesNotMatch(html, /\?v=3\.1\.2/, p);
     assert.doesNotMatch(html, /btn lime/, p);
@@ -76,17 +76,17 @@ test('hero is light ink-on-warm-paper with gold eyebrow pill and one gold CTA', 
   assert.match(css, /\.hero \.btn\.ghost\{[^}]*color:var\(--ink\)/);
 });
 
-test('version 3.2.0 everywhere it is shown', () => {
+test('version 3.2.1 everywhere it is shown', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '3.2.0');
+  assert.equal(pkg.version, '3.2.1');
   const sw = fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes('sprintsignal-v3.2.0'), 'service worker cache name');
+  assert.ok(sw.includes('sprintsignal-v3.2.1'), 'service worker cache name');
   assert.doesNotMatch(sw, /3\.1\.2/);
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest.webmanifest'), 'utf8'));
   assert.equal(manifest.theme_color, '#0A0A0A');
   assert.equal(manifest.background_color, '#0A0A0A');
   const server = fs.readFileSync(path.join(root, 'src/server.mjs'), 'utf8');
-  assert.match(server, /const VERSION = '3\.2\.0'/);
+  assert.match(server, /const VERSION = '3\.2\.1'/);
 });
 
 test('typography and component tokens', () => {
@@ -133,16 +133,16 @@ print('ICONS-OK')
 
 test('icons are cache-busted and precached by the service worker', () => {
   const sw = fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes('/icons/icon-192.png?v=3.2.0'), 'SW precaches icon-192');
-  assert.ok(sw.includes('/icons/icon-512.png?v=3.2.0'), 'SW precaches icon-512');
-  assert.ok(sw.includes('sprintsignal-v3.2.0'), 'SW cache name bumped');
+  assert.ok(sw.includes('/icons/icon-192.png?v=3.2.1'), 'SW precaches icon-192');
+  assert.ok(sw.includes('/icons/icon-512.png?v=3.2.1'), 'SW precaches icon-512');
+  assert.ok(sw.includes('sprintsignal-v3.2.1'), 'SW cache name bumped');
   assert.ok(fs.existsSync(path.join(root, 'public/icons/icon-192.png')));
   assert.ok(fs.existsSync(path.join(root, 'public/icons/icon-512.png')));
   assert.ok(fs.existsSync(path.join(root, 'public/icons/favicon-32.png')));
   for (const p of pages) {
     const html = fs.readFileSync(path.join(root, p), 'utf8');
-    assert.ok(html.includes('/icons/icon-192.png?v=3.2.0'), `${p} icon not cache-busted`);
-    assert.ok(html.includes('favicon-32.png?v=3.2.0'), `${p} missing favicon`);
+    assert.ok(html.includes('/icons/icon-192.png?v=3.2.1'), `${p} icon not cache-busted`);
+    assert.ok(html.includes('favicon-32.png?v=3.2.1'), `${p} missing favicon`);
     assert.ok(html.includes('.logo img{width:38px'), `${p} missing critical-CSS logo guard`);
   }
 });

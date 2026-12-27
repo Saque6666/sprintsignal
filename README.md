@@ -6,6 +6,9 @@ GTM + AI-visibility sprint and agent eval/guardrail audit for seed startups — 
 solution new startups are looking for (Dec 2026 research: distribution crisis, AI-answer
 citations, agent reliability). By **SAQUE**.
 
+## What's new in v3.2.1
+- **No coloured emoji anywhere**: the header Profile button is now a black/gold SVG person (was a blue 👤 emoji), the footer logo is the black + gold bars mark (was a red 📈 chart emoji), and every sidebar / bottom-nav / card / title emoji is gone — plain text labels, plus a black/gold SVG bell. No blue, teal, green or red emoji anywhere in the UI. A new `test/no-emoji.test.mjs` regression test bans pictographic emoji in all pages and JS.
+
 ## What's new in v3.2.0
 - **Black + gold luxury redesign**: the indigo/blue design system is gone entirely — black (#0A0A0A), warm paper white (#FAF9F6) and gold (#C9A227, dark gold #D4AF37 in dark mode) throughout, with new black + gold logo icons. Primary buttons are gold with dark text (8.18:1 contrast). No blue, indigo, cyan or violet anywhere in the CSS, pages, JS, manifest or icons.
 - **CSS regression guard kept**: the comment-balance / brace-balance test from v3.1.2 still runs, so a broken stylesheet can never silently swallow the design system again.

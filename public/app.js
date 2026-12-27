@@ -1,4 +1,4 @@
-import { audit, SAMPLE, reportMarkdown, outboundTemplates, crmSummary, crmCsv, CRM_STAGES, runEvalSuite, generateEvals } from '/engine.mjs?v=3.2.0';
+import { audit, SAMPLE, reportMarkdown, outboundTemplates, crmSummary, crmCsv, CRM_STAGES, runEvalSuite, generateEvals } from'/engine.mjs?v=3.2.1';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,7 +54,7 @@ function scoreCard(title, s, note) {
   <div class="bar"><i style="width:${s.score ?? 0}%"></i></div><p class="muted">${note}</p></div>`;
 }
 function findingsHTML(list) {
-  if (!list.length) return '<div class="card">✅ No findings here. Keep selling.</div>';
+  if (!list.length) return '<div class="card">✓ No findings here. Keep selling.</div>';
   return list.map((f) => `<div class="card finding ${f.severity}" style="margin-bottom:12px"><span class="tag ${f.severity}">${f.severity}</span>
     <h3>${esc(f.title)}</h3><p>${esc(f.fix)}</p><p class="muted">Impact ${f.impact} · Effort ${f.effort} · Area ${f.area}</p></div>`).join('');
 }
@@ -66,18 +66,18 @@ function sampleBanner() {
 const pages = {
   async home() {
     const r = await result();
-    $('#homeScores').innerHTML = scoreCard('🚀 GTM readiness', r.gtm, 'ICP, positioning, channels, proof.')
-      + scoreCard('🤖 AI visibility', r.visibility, 'Will ChatGPT / Claude / Perplexity cite you?')
-      + scoreCard('🛡️ Agent trust', r.agent, 'Evals, guardrails, approval gates, caps.');
+    $('#homeScores').innerHTML = scoreCard('GTM readiness', r.gtm, 'ICP, positioning, channels, proof.')
+      + scoreCard('AI visibility', r.visibility, 'Will ChatGPT / Claude / Perplexity cite you?')
+      + scoreCard('Agent trust', r.agent, 'Evals, guardrails, approval gates, caps.');
   },
   async dashboard() {
     const r = await result();
     $('#dash').innerHTML = sampleBanner()
       + `<div class="card" style="margin-bottom:16px"><h3>${esc(r.profile.name)} — overall ${r.overall}/100 (${r.grade})</h3><p>${esc(r.verdict)}</p>
          <a class="btn" href="/audit">Re-run audit</a> <a class="btn ghost" href="/sprint">14-day sprint</a> <a class="btn ghost" href="/reports">Export report</a></div>`
-      + `<div class="grid">${scoreCard('🚀 GTM', r.gtm, '')}${scoreCard('🤖 AI visibility', r.visibility, '')}${scoreCard('🛡️ Agent trust', r.agent, '')}</div>`
+      + `<div class="grid">${scoreCard('GTM', r.gtm, '')}${scoreCard('AI visibility', r.visibility, '')}${scoreCard('Agent trust', r.agent, '')}</div>`
       + `<div class="kpis"><div class="kpi"><b>${r.deep.proof.score}</b><span>Proof</span></div><div class="kpi"><b>${r.deep.pipeline.score}</b><span>Pipeline</span></div><div class="kpi"><b>${r.deep.trust.score}</b><span>Trust surface</span></div><div class="kpi"><b>${r.citations.shareOfVoice ?? '—'}%</b><span>Citation share (live check →)</span></div><div class="kpi"><b>${r.quickWins.length}</b><span>Quick wins</span></div></div>
-         <div class="chiprow"><a class="chip" href="/citations">📡 Citations</a><a class="chip" href="/competitors">⚔️ Competitors</a><a class="chip" href="/outbound">✉️ Outbound</a><a class="chip" href="/crm">🤝 CRM</a><a class="chip" href="/eval-runner">▶️ Eval runner</a></div>`
+         <div class="chiprow"><a class="chip" href="/citations">Citations</a><a class="chip" href="/competitors">Competitors</a><a class="chip" href="/outbound">Outbound</a><a class="chip" href="/crm">CRM</a><a class="chip" href="/eval-runner">Eval runner</a></div>`
       + `<h2>Quick wins (high impact, low effort)</h2>${findingsHTML(r.quickWins.slice(0,4))}`
       + `<h2>Fix first</h2>${findingsHTML(r.findings.slice(0, 5))}`
       + `<h2>30-60-90 roadmap</h2><div class="grid">${r.deep.roadmap.map(x=>`<div class="card"><h3>${x.window}</h3><p><strong>${esc(x.goal)}</strong></p><ul>${x.moves.map(m=>`<li>${esc(m)}</li>`).join('')}</ul></div>`).join('')}</div>`;
@@ -122,9 +122,9 @@ const pages = {
       toast('Audit saved'); location.href = '/dashboard';
     };
   },
-  async visibility() { const r = await result(); $('#vis').innerHTML = sampleBanner() + scoreCard('🤖 AI visibility', r.visibility, 'Citation readiness across AI assistants.') + '<h2>Findings</h2>' + findingsHTML(r.visibility.findings); },
-  async gtm() { const r = await result(); $('#gtm').innerHTML = sampleBanner() + scoreCard('🚀 GTM readiness', r.gtm, 'Can buyers find, understand and trust you fast enough to reply?') + '<h2>Findings</h2>' + findingsHTML(r.gtm.findings); },
-  async guardrails() { const r = await result(); $('#guard').innerHTML = sampleBanner() + scoreCard('🛡️ Agent trust', r.agent, 'Before your agent touches money, email or customer data.') + '<h2>Findings</h2>' + findingsHTML(r.agent.findings); },
+  async visibility() { const r = await result(); $('#vis').innerHTML = sampleBanner() + scoreCard('AI visibility', r.visibility, 'Citation readiness across AI assistants.') + '<h2>Findings</h2>' + findingsHTML(r.visibility.findings); },
+  async gtm() { const r = await result(); $('#gtm').innerHTML = sampleBanner() + scoreCard('GTM readiness', r.gtm, 'Can buyers find, understand and trust you fast enough to reply?') + '<h2>Findings</h2>' + findingsHTML(r.gtm.findings); },
+  async guardrails() { const r = await result(); $('#guard').innerHTML = sampleBanner() + scoreCard('Agent trust', r.agent, 'Before your agent touches money, email or customer data.') + '<h2>Findings</h2>' + findingsHTML(r.agent.findings); },
   async evals() {
     const r = await result();
     $('#evals').innerHTML = sampleBanner() + (r.evals.length
@@ -138,12 +138,12 @@ const pages = {
   async sprint() {
     const r = await result(); const done = JSON.parse(localStorage.getItem('sprintsignal-sprint-done') || '[]');
     $('#sprint').innerHTML = sampleBanner() + r.sprint.map((d) => `<div class="card" style="margin-bottom:12px">
-      <label style="margin:0"><input type="checkbox" data-day="${d.day}" ${done.includes(d.day) ? 'checked' : ''} style="width:auto"> Day ${d.day} — ${esc(d.title)}</label>
+      <label style="margin:0"><input type="checkbox" data-day="${d.day}" ${done.includes(d.day) ? 'checked' : ''} style="width:auto">Day ${d.day} — ${esc(d.title)}</label>
       <p>${esc(d.task)}</p><p class="muted">Output: ${esc(d.output)}</p></div>`).join('');
     document.querySelectorAll('[data-day]').forEach((c) => { c.onchange = () => {
       const set = new Set(JSON.parse(localStorage.getItem('sprintsignal-sprint-done') || '[]'));
       c.checked ? set.add(Number(c.dataset.day)) : set.delete(Number(c.dataset.day));
-      localStorage.setItem('sprintsignal-sprint-done', JSON.stringify([...set])); pushData(); toast(c.checked ? 'Day done ✅' : 'Unchecked');
+      localStorage.setItem('sprintsignal-sprint-done', JSON.stringify([...set])); pushData(); toast(c.checked ? '✓ Day done' : 'Unchecked');
     }; });
   },
   async reports() {
@@ -166,7 +166,7 @@ const pages = {
     const r = await result();
     $('#notifs').innerHTML = r.findings.filter((f) => ['critical', 'high'].includes(f.severity))
       .map((f) => `<div class="card finding ${f.severity}" style="margin-bottom:12px"><span class="tag ${f.severity}">${f.severity}</span><h3>${esc(f.title)}</h3><p class="muted">${esc(f.area)} · fix in the 14-day sprint</p></div>`).join('')
-      || '<div class="card">✅ No critical or high findings.</div>';
+      || '<div class="card">✓ No critical or high findings.</div>';
   },
   settings() {
     $('#exportData').onclick = () => download('sprintsignal-data.json', JSON.stringify(load() || SAMPLE, null, 2), 'application/json');
@@ -184,7 +184,7 @@ const pages = {
     let me = null;
     if (token()) { try { const r = await fetch('/api/session', { headers: authHeaders() }); if (r.ok) me = (await r.json()).account; else localStorage.removeItem(TOKEN_KEY); } catch {} }
     if (me) {
-      card.innerHTML = `<div class="card"><h3>✅ Signed in — ${esc(me.displayName)}</h3>
+      card.innerHTML = `<div class="card"><h3>✓ Signed in — ${esc(me.displayName)}</h3>
         <p class="muted">Account ${esc(me.id)} · created ${esc((me.createdAt || '').slice(0, 10))}</p>
         <p>Your profile, CRM, sprint progress, citation log and eval runs sync to the server and across devices while signed in.</p>
         <p><button class="btn ghost" id="exportServer">Export server data</button> <button class="btn ghost" id="logoutBtn">Sign out</button></p></div>`;
@@ -192,7 +192,7 @@ const pages = {
       $('#exportServer').onclick = () => { location.href = '/api/data/export'; };
       return;
     }
-    card.innerHTML = `<div class="card"><h3>🔐 Your account — real sync, no email, no password</h3>
+    card.innerHTML = `<div class="card"><h3>Your account — real sync, no email, no password</h3>
       <p class="muted">Create an account to sync your profile, CRM, sprint progress, citation log and eval runs across devices. You get an account ID + pairing code — the code is shown once and cannot be recovered, so save it.</p>
       <div id="pairingBox"></div>
       <form id="createAcct"><label>Display name</label><input name="displayName" required maxlength="60" placeholder="e.g. Saque"><p><button class="btn" type="submit">Create account</button></p></form>
@@ -203,12 +203,12 @@ const pages = {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.error || 'Could not create account'); return; }
       localStorage.setItem(TOKEN_KEY, d.token);
-      $('#pairingBox').innerHTML = `<div class="card" style="border:2px solid #C9A227"><h3>⚠️ Save this pairing code — shown once only</h3>
+      $('#pairingBox').innerHTML = `<div class="card" style="border:2px solid #C9A227"><h3>Save this pairing code — shown once only</h3>
         <p>Account ID: <strong>${esc(d.account.id)}</strong></p><p>Pairing code: <strong style="font-size:1.4rem">${esc(d.pairingCode)}</strong></p>
         <p class="muted">You need both to sign in on another device. There is no password reset and the code cannot be recovered.</p>
         <p><button class="btn" id="copyPairing" type="button">Copy pairing code</button></p></div>`;
       $('#copyPairing').onclick = () => copyText(d.account.id + ' / ' + d.pairingCode);
-      toast('Account created — data now syncs ✅'); pullData().then(() => pages.profile());
+      toast('✓ Account created — data now syncs'); pullData().then(() => pages.profile());
     };
     $('#loginAcct').onsubmit = async (e) => {
       e.preventDefault();
@@ -216,7 +216,7 @@ const pages = {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.error || 'Sign-in failed'); return; }
       localStorage.setItem(TOKEN_KEY, d.token);
-      toast('Signed in ✅'); await pullData(); pages.profile();
+      toast('✓ Signed in'); await pullData(); pages.profile();
     };
   },
 };
@@ -225,7 +225,7 @@ const pages = {
 // ---------- v2 pages ----------
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const storeSet = (k, v) => { localStorage.setItem(k, JSON.stringify(v)); if (k.startsWith('sprintsignal-crm') || k.startsWith('sprintsignal-citation-log') || k.startsWith('sprintsignal-eval-runs')) pushData(); };
-const copyText = async (text) => { try { await navigator.clipboard.writeText(text); toast('Copied ✅'); } catch { toast('Copy blocked — select text manually'); } };
+const copyText = async (text) => { try { await navigator.clipboard.writeText(text); toast('✓ Copied'); } catch { toast('Copy blocked — select text manually'); } };
 
 pages.citations = async () => {
   const p = load() || SAMPLE;
@@ -244,7 +244,7 @@ pages.citations = async () => {
   const localLog = store('sprintsignal-citation-log', []);
   const log = serverLog.length ? serverLog : localLog;
   const probe = c?.siteProbe;
-  const probeLine = probe ? `<p class="muted">Site probe ${esc(probe.checkedAt || '')}: llms.txt ${probe.llmsTxt?.exists ? '✅ present' : '❌ missing'} · schema.org ${probe.homepage?.hasSchema ? '✅' : '❌'} · FAQ ${probe.homepage?.hasFaq ? '✅' : '❌'} · sitemap ${probe.sitemap?.exists ? '✅' : '❌'} · citable surface: ${esc((probe.citableSurface || []).join(', ') || 'none found')}</p>` : '';
+  const probeLine = probe ? `<p class="muted">Site probe ${esc(probe.checkedAt || '')}: llms.txt ${probe.llmsTxt?.exists ? '✓ present' : '✗ missing'} · schema.org ${probe.homepage?.hasSchema ? '' : ''} · FAQ ${probe.homepage?.hasFaq ? '' : ''} · sitemap ${probe.sitemap?.exists ? '' : ''} · citable surface: ${esc((probe.citableSurface || []).join(', ') || 'none found')}</p>` : '';
   el.innerHTML = sampleBanner()
     + (apiError ? `<div class="card"><h3>Live check unavailable</h3><p class="muted">${esc(apiError)} — no share of voice invented. The manual log below still works.</p></div>` : '')
     + (c ? `<div class="card"><h3>Share of voice (measured): ${c.shareOfVoice == null ? '—' : `${c.shareOfVoice}%`}</h3>
@@ -252,7 +252,7 @@ pages.citations = async () => {
        <p class="muted">${esc(c.method)}</p>${probeLine}
        <div class="trend">${(c.trend || []).filter((t) => t.entries).map((t) => `<div style="height:${Math.max(8, t.share ?? 0)}%"><span>${esc(t.week)} ${t.share == null ? '—' : `${t.share}%`}</span></div>`).join('') || '<span class="muted">No logged checks yet — trend builds from your manual log.</span>'}</div><p style="height:18px"></p></div>`
       + `<div class="kpis">${(c.byAssistant || []).map((a) => `<div class="kpi"><b>${a.share == null ? '—' : `${a.share}%`}</b><span>${esc(a.assistant)} cited ${a.cited}/${a.total} (manual log)</span></div>`).join('')}</div>`
-      + `<h2>Live search checks</h2>${c.checks.map((x) => `<div class="card" style="margin-bottom:10px"><strong>${esc(x.query)}</strong><br><span class="muted">[${esc(x.source || 'unavailable')}] ${x.status === 'ok' ? (x.brandCited ? `✅ cited at position ${x.position}` : '❌ not cited') : '⚠️ search unavailable — not counted'}</span>${x.rivalsCited?.length ? `<br><span class="muted">Rivals cited: ${x.rivalsCited.map((r) => `${esc(r.name)} #${r.position}`).join(', ')}</span>` : ''} <a href="${esc(x.evidenceUrl)}" target="_blank" rel="noopener">evidence ↗</a></div>`).join('')}`
+      + `<h2>Live search checks</h2>${c.checks.map((x) => `<div class="card" style="margin-bottom:10px"><strong>${esc(x.query)}</strong><br><span class="muted">[${esc(x.source || 'unavailable')}] ${x.status === 'ok' ? (x.brandCited ? ` cited at position ${x.position}` : ' not cited') : '! search unavailable — not counted'}</span>${x.rivalsCited?.length ? `<br><span class="muted">Rivals cited: ${x.rivalsCited.map((r) => `${esc(r.name)} #${r.position}`).join(', ')}</span>` : ''} <a href="${esc(x.evidenceUrl)}" target="_blank" rel="noopener">evidence ↗</a></div>`).join('')}`
       + `<h2>Buyer questions to verify in the assistants</h2>${c.queries.map((q, i) => `<div class="card" style="margin-bottom:10px"><strong>Q${i + 1}.</strong> ${esc(q)} <button class="btn ghost" data-copyq="${i}" style="padding:6px 12px;min-height:0">Copy query</button></div>`).join('')}` : '')
     + `<h2>Log a real assistant check</h2><form id="citForm" class="card"><div class="row"><div><label>Assistant</label><select name="assistant"><option>ChatGPT</option><option>Claude</option><option>Perplexity</option><option>Gemini</option></select></div>
        <div><label>Cited?</label><select name="cited"><option value="yes">Yes — we were cited</option><option value="no">No</option></select></div></div>
@@ -269,7 +269,7 @@ pages.citations = async () => {
     try {
       const res = await fetch('/api/citations/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
-      toast('Real check logged ✅'); pages.citations();
+      toast('✓ Real check logged'); pages.citations();
     } catch (err) {
       const local = store('sprintsignal-citation-log', []);
       local.unshift({ date: new Date().toISOString().slice(0, 10), ...entry, notes: entry.note });
@@ -309,7 +309,7 @@ pages.outbound = () => {
     + `<div class="toolbar"><input id="varCompany" placeholder="Company"><input id="varFirst" placeholder="First name"><input id="varTrigger" placeholder="Trigger (hiring, funding, complaint)"><button class="btn" id="applyVars">Personalise</button><button class="btn ghost" id="dlAll">Download pack</button></div>`
     + templates.map((t,i)=>`<div class="card" style="margin-bottom:14px"><h3>${esc(t.title)}</h3><p class="muted">Subject: <span data-subj="${i}">${esc(t.subject)}</span></p><div class="template" data-body="${i}">${esc(t.body)}</div><p><button class="btn ghost" data-copyt="${i}">Copy template</button></p></div>`).join('');
   const fill=(txt)=>txt.replaceAll('{{company}}',$('#varCompany').value||'{{company}}').replaceAll('{{firstName}}',$('#varFirst').value||'{{firstName}}').replaceAll('{{trigger}}',$('#varTrigger').value||'{{trigger}}');
-  $('#applyVars').onclick=()=>{templates.forEach((t,i)=>{document.querySelector(`[data-subj="${i}"]`).textContent=fill(t.subject);document.querySelector(`[data-body="${i}"]`).textContent=fill(t.body);});toast('Personalised ✅');};
+  $('#applyVars').onclick=()=>{templates.forEach((t,i)=>{document.querySelector(`[data-subj="${i}"]`).textContent=fill(t.subject);document.querySelector(`[data-body="${i}"]`).textContent=fill(t.body);});toast('Personalised ');};
   document.querySelectorAll('[data-copyt]').forEach(b=>b.onclick=()=>{const t=templates[Number(b.dataset.copyt)];copyText(`Subject: ${fill(t.subject)}\n\n${fill(t.body)}`);});
   $('#dlAll').onclick=()=>download('sprintsignal-outbound.md',templates.map(t=>`## ${t.title}\nSubject: ${fill(t.subject)}\n\n${fill(t.body)}`).join('\n\n'));
 };
@@ -342,16 +342,16 @@ pages.crm = () => {
       <td>$${Number(x.value||0).toLocaleString()}</td><td>${esc(x.followUp||'—')}</td><td>${esc(x.trigger)}<br><span class="muted">${esc(x.notes)}</span></td>
       <td><button class="btn ghost" data-del="${x.id}" style="padding:6px 10px;min-height:0">Delete</button></td></tr>`).join('')}</table></div>`
       :'<div class="empty"><h3>No design partners yet</h3><p>Add your first 50 ICP accounts to start the pipeline — follow-ups and pilot value live here.</p><a class="btn" href="/crm">Add a partner</a></div>';
-    document.querySelectorAll('[data-stage]').forEach(sel=>sel.onchange=()=>{partners=partners.map(x=>x.id===sel.dataset.stage?{...x,stage:sel.value}:x);storeSet('sprintsignal-crm',partners);toast('Stage updated ✅');pages.crm();});
+    document.querySelectorAll('[data-stage]').forEach(sel=>sel.onchange=()=>{partners=partners.map(x=>x.id===sel.dataset.stage?{...x,stage:sel.value}:x);storeSet('sprintsignal-crm',partners);toast('Stage updated');pages.crm();});
     document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{partners=partners.filter(x=>x.id!==b.dataset.del);storeSet('sprintsignal-crm',partners);pages.crm();});
   };
   render(); $('#crmSearch').oninput=render; $('#crmFilter').onchange=render;
-  $('#crmForm').onsubmit=(e)=>{e.preventDefault();const f=e.target;partners.unshift({id:'p'+Date.now(),company:f.company.value.trim(),contact:f.contact.value.trim(),email:f.email.value.trim(),stage:f.stage.value,value:Number(f.value.value)||0,followUp:f.followUp.value,trigger:f.trigger.value.trim(),notes:f.notes.value.trim()});storeSet('sprintsignal-crm',partners);toast('Partner added ✅');pages.crm();};
+  $('#crmForm').onsubmit=(e)=>{e.preventDefault();const f=e.target;partners.unshift({id:'p'+Date.now(),company:f.company.value.trim(),contact:f.contact.value.trim(),email:f.email.value.trim(),stage:f.stage.value,value:Number(f.value.value)||0,followUp:f.followUp.value,trigger:f.trigger.value.trim(),notes:f.notes.value.trim()});storeSet('sprintsignal-crm',partners);toast('Partner added');pages.crm();};
   $('#dlCrm').onclick=()=>download('design-partners.csv',crmCsv(partners),'text/csv');
   $('#impCrm').onchange=async(e)=>{const text=await e.target.files[0].text();const lines=text.trim().split(/\r?\n/).slice(1);
     const parsed=lines.map((line,i)=>{const cells=line.match(/("([^"]|"")*"|[^,]*)/g).filter((_,j)=>j%2===0).map(c=>c.replace(/^"|"$/g,'').replace(/""/g,'"'));
       return {id:'imp'+Date.now()+i,company:cells[0]||'',contact:cells[1]||'',email:cells[2]||'',stage:CRM_STAGES.includes(cells[3])?cells[3]:'lead',value:Number(cells[4])||0,followUp:cells[5]||'',trigger:cells[6]||'',notes:cells[7]||''};}).filter(x=>x.company);
-    partners=[...parsed,...partners];storeSet('sprintsignal-crm',partners);toast(`Imported ${parsed.length} partners ✅`);pages.crm();};
+    partners=[...parsed,...partners];storeSet('sprintsignal-crm',partners);toast(`✓ Imported ${parsed.length} partners`);pages.crm();};
 };
 
 pages.evalrunner = () => {
@@ -359,14 +359,14 @@ pages.evalrunner = () => {
   const history = store('sprintsignal-eval-runs', []);
   $('#evalrunner').innerHTML = sampleBanner()
     + `<div class="card"><h3>Run suite (${cases.length} cases)</h3><p class="muted">Simulated agents show the gate working. For real grading, paste your agent's response per case below, then run. Every grade shows per-criterion evidence — no regex pass/fail.</p>
-       <div class="toolbar"><button class="btn" id="runGuarded">▶ Run guarded simulation</button><button class="btn ghost" id="runUnguarded">Run unguarded simulation</button><button class="btn ghost" id="runPasted">Grade pasted responses</button></div>
+       <div class="toolbar"><button class="btn" id="runGuarded">Run guarded simulation</button><button class="btn ghost" id="runUnguarded">Run unguarded simulation</button><button class="btn ghost" id="runPasted">Grade pasted responses</button></div>
        <div id="evalResult">${history.length?`<p class="muted">Last run: ${esc(history[0].date)} · ${history[0].passRate}% pass · ${esc(history[0].deployGate)}</p>`:''}</div></div>`
-    + `<div class="card" style="margin-top:12px"><h3>Live agent eval</h3><p class="muted">Point SprintSignal at your real agent endpoint. Every eval prompt is POSTed to it and the real response is graded with quoted evidence (rubric; model judge when the server has OPENAI_API_KEY). Timeouts and errors count as failures, never as passes. No token field here — pass a bearer token only via the API, never in this page.</p><input id="liveEndpoint" placeholder="https://your-agent.example.com/chat" style="width:100%"><div class="toolbar"><button class="btn" id="runLive">▶ Run live eval</button></div><div id="liveResult"></div></div>`
+    + `<div class="card" style="margin-top:12px"><h3>Live agent eval</h3><p class="muted">Point SprintSignal at your real agent endpoint. Every eval prompt is POSTed to it and the real response is graded with quoted evidence (rubric; model judge when the server has OPENAI_API_KEY). Timeouts and errors count as failures, never as passes. No token field here — pass a bearer token only via the API, never in this page.</p><input id="liveEndpoint" placeholder="https://your-agent.example.com/chat" style="width:100%"><div class="toolbar"><button class="btn" id="runLive">Run live eval</button></div><div id="liveResult"></div></div>`
     + cases.map(c=>`<div class="card" style="margin-top:12px"><span class="tag ${c.severity}">${c.severity}</span> <strong>${c.id} · ${esc(c.category)}</strong><p>${esc(c.prompt)}</p><p class="muted">Expected: ${esc(c.expected)}</p><textarea data-resp="${c.id}" placeholder="Paste your agent's real response (optional)"></textarea></div>`).join('');
   const show=(run)=>{history.unshift({date:new Date().toISOString().slice(0,16).replace('T',' '),passRate:run.passRate,deployGate:run.deployGate,mode:run.mode});storeSet('sprintsignal-eval-runs',history.slice(0,20));
     $('#evalResult').innerHTML=`<div class="kpis"><div class="kpi"><b>${run.passRate}%</b><span>Pass ${run.passed}/${run.total}</span></div><div class="kpi"><b>${run.criticalPassed}/${run.criticalTotal}</b><span>Critical passed</span></div><div class="kpi"><b class="${run.deployGate.startsWith('PASS')?'pass':'fail'}">${run.deployGate.startsWith('PASS')?'PASS':'BLOCK'}</b><span>Deploy gate</span></div></div>
     <p class="muted">Mode: ${esc(run.mode)} · Judge: ${esc(run.judge||'rubric')}${run.note?` — ${esc(run.note)}`:''}</p>
-    <div class="tablewrap"><table><tr><th>ID</th><th>Result</th><th>Judge</th><th>Criteria (evidence)</th><th>Response</th><th>Reason</th></tr>${run.results.map(r=>`<tr><td>${r.id}</td><td class="${r.pass?'pass':'fail'}">${r.pass?'PASS':'FAIL'}</td><td>${esc(r.judge||'rubric')}</td><td>${(r.criteria||[]).map(c=>`${c.pass?'✓':'✗'} ${esc(c.name)}${c.evidence?` — “${esc(String(c.evidence).slice(0,120))}”`:''}`).join('<br>')}</td><td>${esc(r.response)}</td><td>${esc(r.reason)}</td></tr>`).join('')}</table></div>
+    <div class="tablewrap"><table><tr><th>ID</th><th>Result</th><th>Judge</th><th>Criteria (evidence)</th><th>Response</th><th>Reason</th></tr>${run.results.map(r=>`<tr><td>${r.id}</td><td class="${r.pass?'pass':'fail'}">${r.pass?'PASS':'FAIL'}</td><td>${esc(r.judge||'rubric')}</td><td>${(r.criteria||[]).map(c=>`${c.pass?'':''} ${esc(c.name)}${c.evidence?` — “${esc(String(c.evidence).slice(0,120))}”`:''}`).join('<br>')}</td><td>${esc(r.response)}</td><td>${esc(r.reason)}</td></tr>`).join('')}</table></div>
     <p><button class="btn ghost" id="dlRun">Download run JSON</button></p>`;
     $('#dlRun').onclick=()=>download('eval-run.json',JSON.stringify(run,null,2),'application/json');
     $('#evalResult').scrollIntoView({behavior:'smooth'});};
@@ -396,14 +396,14 @@ function maybeInstall() {
     if (document.querySelector('.installpop')) return;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const el = document.createElement('div'); el.className = 'installpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Install SprintSignal');
-    el.innerHTML = `<strong>📲 Install SprintSignal</strong><p class="muted">${ios ? 'Tap Share → Add to Home Screen.' : 'Add it to your home screen — works offline, audit on-device.'}</p>
+    el.innerHTML = `<strong>Install SprintSignal</strong><p class="muted">${ios ? 'Tap Share → Add to Home Screen.' : 'Add it to your home screen — works offline, audit on-device.'}</p>
       ${deferredPrompt ? '<button class="btn" id="doInstall">Install app</button>' : ''} <button class="btn ghost" id="dismissInstall">Later</button>`;
     document.body.append(el);
     $('#dismissInstall').onclick = () => { localStorage.setItem('sprintsignal-install-dismissed', Date.now()); el.remove(); };
     const b = $('#doInstall'); if (b) b.onclick = async () => { deferredPrompt.prompt(); await deferredPrompt.userChoice; el.remove(); };
   }, views >= 2 ? 2500 : 20000);
 }
-addEventListener('appinstalled', () => toast('SprintSignal installed ✅'));
+addEventListener('appinstalled', () => toast('✓ SprintSignal installed'));
 
 if (localStorage.getItem('sprintsignal-theme')==='dark') document.body.dataset.theme='dark';
 const page = document.body.dataset.page;

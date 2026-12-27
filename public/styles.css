@@ -1,4 +1,4 @@
-/* SprintSignal v3.2.0 — black + gold luxury design system.
+/* SprintSignal v3.2.1 — black + gold luxury design system.
    Palette: ink #0A0A0A, surface #FFFFFF, warm paper #FAF9F6, muted #6E6A63, hairline #E7E2D9,
    accent gold #C9A227 (hover #A8861B), accent-soft #FBF6E9, dark gold #D4AF37,
    success #059669, warning #D97706, danger #DC2626. No legacy palette. */
@@ -81,3 +81,5 @@ body[data-theme="dark"] .template{background:#161412}
 body[data-theme="dark"] .stage{background:var(--accent-soft)}
 body[data-theme="dark"] .bar{background:#26241F}
 body[data-theme="dark"] .bottomnav a.active{background:var(--accent-soft);color:#E8C874}
+
+.footbrand{color:#fff;font-size:1.2rem}.footlogo{display:inline-flex;align-items:center;gap:8px}.footlogo svg{width:26px;height:26px;flex:none}
