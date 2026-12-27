@@ -4,8 +4,8 @@
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#052e16",
-  "theme_color": "#052e16",
+  "background_color": "#0B1220",
+  "theme_color": "#0B1220",
   "description": "GTM + AI-visibility sprint and agent eval/guardrail audit for seed startups. By SAQUE.",
   "icons": [
     {

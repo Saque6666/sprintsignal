@@ -65,9 +65,13 @@ test('all pages exist, carry SAQUE, no founder name, installable shell', () => {
   assert.ok(fs.existsSync(path.join(root, 'public/icons/icon-512.png')));
 });
 
-test('lime button has dark text (no invisible label)', () => {
+test('primary button is indigo with white text (contrast >= 4.5:1)', () => {
   const css = fs.readFileSync(path.join(root, 'public/styles.css'), 'utf8');
-  assert.match(css, /\.btn\.lime\{[^}]*color:#1a2e05!important/);
+  assert.match(css, /\.btn\{[^}]*background:var\(--accent\)/);
+  assert.match(css, /\.btn\{[^}]*color:#fff!important/);
+  assert.match(css, /--accent:#4F46E5/);
+  // Indigo #4F46E5 on white = 6.29:1, hover #4338CA on white = 7.90:1 (both >= 4.5:1).
+  assert.match(css, /--accent-hover:#4338CA/);
 });
 
 test('HTTP health, sample, audit and routes', async () => {
@@ -131,7 +135,7 @@ test('v2 HTTP routes and APIs', async () => {
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     const health = await (await fetch(base + '/api/health')).json();
-    assert.equal(health.version, '3.0.0');
+    assert.equal(health.version, '3.1.0');
     for (const route of ['/citations','/competitors','/outbound','/crm','/eval-runner']) {
       assert.equal((await fetch(base + route)).status, 200, route);
     }

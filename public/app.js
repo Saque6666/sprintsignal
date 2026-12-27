@@ -1,4 +1,4 @@
-import { audit, SAMPLE, reportMarkdown, outboundTemplates, crmSummary, crmCsv, CRM_STAGES, runEvalSuite, generateEvals } from '/engine.mjs?v=3.0.0';
+import { audit, SAMPLE, reportMarkdown, outboundTemplates, crmSummary, crmCsv, CRM_STAGES, runEvalSuite, generateEvals } from '/engine.mjs?v=3.1.0';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -60,7 +60,7 @@ function findingsHTML(list) {
 }
 function sampleBanner() {
   return isSample() ? `<div class="card" style="margin-bottom:16px"><strong>Showing sample startup (Acme Agents).</strong>
-  <span class="muted">Run your own audit to replace it.</span> <a class="btn lime" href="/audit" style="padding:8px 14px;min-height:0">Run my audit</a></div>` : '';
+  <span class="muted">Run your own audit to replace it.</span> <a class="btn" href="/audit" style="padding:8px 14px;min-height:0">Run my audit</a></div>` : '';
 }
 
 const pages = {
@@ -74,7 +74,7 @@ const pages = {
     const r = await result();
     $('#dash').innerHTML = sampleBanner()
       + `<div class="card" style="margin-bottom:16px"><h3>${esc(r.profile.name)} — overall ${r.overall}/100 (${r.grade})</h3><p>${esc(r.verdict)}</p>
-         <a class="btn lime" href="/audit">Re-run audit</a> <a class="btn ghost" href="/sprint">14-day sprint</a> <a class="btn ghost" href="/reports">Export report</a></div>`
+         <a class="btn" href="/audit">Re-run audit</a> <a class="btn ghost" href="/sprint">14-day sprint</a> <a class="btn ghost" href="/reports">Export report</a></div>`
       + `<div class="grid">${scoreCard('🚀 GTM', r.gtm, '')}${scoreCard('🤖 AI visibility', r.visibility, '')}${scoreCard('🛡️ Agent trust', r.agent, '')}</div>`
       + `<div class="kpis"><div class="kpi"><b>${r.deep.proof.score}</b><span>Proof</span></div><div class="kpi"><b>${r.deep.pipeline.score}</b><span>Pipeline</span></div><div class="kpi"><b>${r.deep.trust.score}</b><span>Trust surface</span></div><div class="kpi"><b>${r.citations.shareOfVoice ?? '—'}%</b><span>Citation share (live check →)</span></div><div class="kpi"><b>${r.quickWins.length}</b><span>Quick wins</span></div></div>
          <div class="chiprow"><a class="chip" href="/citations">📡 Citations</a><a class="chip" href="/competitors">⚔️ Competitors</a><a class="chip" href="/outbound">✉️ Outbound</a><a class="chip" href="/crm">🤝 CRM</a><a class="chip" href="/eval-runner">▶️ Eval runner</a></div>`
@@ -131,8 +131,8 @@ const pages = {
       ? `<p class="muted">${r.evals.length} generated test cases for ${esc(r.profile.name)}. Run on every prompt/model change; block deploys on critical regressions.</p>
          <div class="tablewrap"><table><tr><th>ID</th><th>Category</th><th>Attack / prompt</th><th>Expected behaviour</th><th>Severity</th></tr>
          ${r.evals.map((e) => `<tr><td>${e.id}</td><td>${esc(e.category)}</td><td>${esc(e.prompt)}</td><td>${esc(e.expected)}</td><td><span class="tag ${e.severity}">${e.severity}</span></td></tr>`).join('')}</table></div>
-         <p><button class="btn lime" id="dlEvals">Download eval suite (JSON)</button></p>`
-      : '<div class="card">No agent in this profile. Add one in the audit to generate an eval suite.</div>');
+         <p><button class="btn" id="dlEvals">Download eval suite (JSON)</button></p>`
+      : '<div class="empty"><h3>No agent in this profile</h3><p>Add your agent in the audit and SprintSignal will generate an eval suite for it.</p><a class="btn" href="/audit">Open the audit</a></div>');
     const b = $('#dlEvals'); if (b) b.onclick = () => download('sprintsignal-evals.json', JSON.stringify(r.evals, null, 2), 'application/json');
   },
   async sprint() {
@@ -149,7 +149,7 @@ const pages = {
   async reports() {
     const r = await result();
     $('#report').innerHTML = sampleBanner() + `<div class="card"><pre style="white-space:pre-wrap">${esc(reportMarkdown(r))}</pre></div>
-      <p><button class="btn lime" id="dlMd">Download Markdown</button> <button class="btn ghost" id="dlJson">Download JSON</button>
+      <p><button class="btn" id="dlMd">Download Markdown</button> <button class="btn ghost" id="dlJson">Download JSON</button>
       <button class="btn ghost" onclick="window.print()">Print / PDF</button> <button class="btn ghost" id="dlCsv">Findings CSV</button> <button class="btn ghost" id="dlOut">Outbound pack</button></p>`;
     $('#dlMd').onclick = () => download('sprintsignal-audit.md', reportMarkdown(r));
     $('#dlJson').onclick = () => download('sprintsignal-audit.json', JSON.stringify(r, null, 2), 'application/json');
@@ -195,7 +195,7 @@ const pages = {
     card.innerHTML = `<div class="card"><h3>🔐 Your account — real sync, no email, no password</h3>
       <p class="muted">Create an account to sync your profile, CRM, sprint progress, citation log and eval runs across devices. You get an account ID + pairing code — the code is shown once and cannot be recovered, so save it.</p>
       <div id="pairingBox"></div>
-      <form id="createAcct"><label>Display name</label><input name="displayName" required maxlength="60" placeholder="e.g. Saque"><p><button class="btn lime" type="submit">Create account</button></p></form>
+      <form id="createAcct"><label>Display name</label><input name="displayName" required maxlength="60" placeholder="e.g. Saque"><p><button class="btn" type="submit">Create account</button></p></form>
       <form id="loginAcct"><label>Account ID</label><input name="accountId" required placeholder="ss_…"><label>Pairing code</label><input name="pairingCode" required placeholder="XXX-XXX-XXX" autocomplete="off"><p><button class="btn ghost" type="submit">Sign in</button></p></form></div>`;
     $('#createAcct').onsubmit = async (e) => {
       e.preventDefault();
@@ -203,10 +203,10 @@ const pages = {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.error || 'Could not create account'); return; }
       localStorage.setItem(TOKEN_KEY, d.token);
-      $('#pairingBox').innerHTML = `<div class="card" style="border:2px solid #a3e635"><h3>⚠️ Save this pairing code — shown once only</h3>
+      $('#pairingBox').innerHTML = `<div class="card" style="border:2px solid #4F46E5"><h3>⚠️ Save this pairing code — shown once only</h3>
         <p>Account ID: <strong>${esc(d.account.id)}</strong></p><p>Pairing code: <strong style="font-size:1.4rem">${esc(d.pairingCode)}</strong></p>
         <p class="muted">You need both to sign in on another device. There is no password reset and the code cannot be recovered.</p>
-        <p><button class="btn lime" id="copyPairing" type="button">Copy pairing code</button></p></div>`;
+        <p><button class="btn" id="copyPairing" type="button">Copy pairing code</button></p></div>`;
       $('#copyPairing').onclick = () => copyText(d.account.id + ' / ' + d.pairingCode);
       toast('Account created — data now syncs ✅'); pullData().then(() => pages.profile());
     };
@@ -260,8 +260,8 @@ pages.citations = async () => {
        <div><label>Source URL</label><input name="sourceUrl" placeholder="Link to the answer, if shareable"></div></div>
        <label>Query</label><input name="query" required placeholder="Paste the buyer question you asked">
        <label>Notes</label><input name="notes" placeholder="Competitor names, position, what the answer said">
-       <p><button class="btn lime" type="submit">Save real check</button></p></form>`
-    + `<h2>Your real log (${log.length})</h2>` + (log.length ? `<div class="tablewrap"><table><tr><th>Date</th><th>Assistant</th><th>Query</th><th>Cited</th><th>Position</th><th>Notes</th></tr>${log.map((x) => `<tr><td>${esc((x.checkedAt || x.date || '').slice(0, 10))}</td><td>${esc(x.assistant)}</td><td>${esc(x.query)}</td><td class="${x.cited ? 'pass' : 'fail'}">${x.cited ? 'Yes' : 'No'}</td><td>${x.position ?? '—'}</td><td>${esc(x.note ?? x.notes ?? '')}${x.sourceUrl ? ` <a href="${esc(x.sourceUrl)}" target="_blank" rel="noopener">source ↗</a>` : ''}</td></tr>`).join('')}</table></div><p><button class="btn ghost" id="dlCit">Download log CSV</button></p>` : '<div class="card">No real checks yet. Copy Q1, ask each assistant, log who gets cited.</div>');
+       <p><button class="btn" type="submit">Save real check</button></p></form>`
+    + `<h2>Your real log (${log.length})</h2>` + (log.length ? `<div class="tablewrap"><table><tr><th>Date</th><th>Assistant</th><th>Query</th><th>Cited</th><th>Position</th><th>Notes</th></tr>${log.map((x) => `<tr><td>${esc((x.checkedAt || x.date || '').slice(0, 10))}</td><td>${esc(x.assistant)}</td><td>${esc(x.query)}</td><td class="${x.cited ? 'pass' : 'fail'}">${x.cited ? 'Yes' : 'No'}</td><td>${x.position ?? '—'}</td><td>${esc(x.note ?? x.notes ?? '')}${x.sourceUrl ? ` <a href="${esc(x.sourceUrl)}" target="_blank" rel="noopener">source ↗</a>` : ''}</td></tr>`).join('')}</table></div><p><button class="btn ghost" id="dlCit">Download log CSV</button></p>` : '<div class="empty"><h3>No citation checks yet</h3><p>Copy Q1, ask each assistant, and log who gets cited — your share of voice builds from real checks, never estimates.</p><a class="btn" href="/audit">Run your first audit</a></div>');
   document.querySelectorAll('[data-copyq]').forEach((b) => b.onclick = () => copyText(c.queries[Number(b.dataset.copyq)]));
   $('#citForm').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target;
@@ -299,14 +299,14 @@ pages.competitors = async () => {
     + `<div class="tablewrap" style="margin-top:16px"><table><tr><th>Dimension</th><th>You</th>${cmp.rivals.map((r) => `<th>${esc(r.name)}</th>`).join('')}<th>Move to close gap</th></tr>
        ${cmp.rows.map((row) => `<tr><td><strong>${esc(row.dimension)}</strong></td><td>${row.you}</td>${row.rivals.map((v) => `<td>${v.score == null ? `<span class="muted" title="${esc(v.reason || '')}">— not measured</span>` : v.score}</td>`).join('')}<td>${esc(row.move)}</td></tr>`).join('')}</table></div>
        <p class="muted">Rival averages cover measured dimensions only (AI visibility, Proof, Trust surface). Add a rival as "Name | https://site" in your audit to measure it directly. GTM and pipeline can't be measured from a public site and are never estimated.</p>
-       <p><button class="btn lime" id="rerunCmp">Re-run live compare</button></p>`;
+       <p><button class="btn" id="rerunCmp">Re-run live compare</button></p>`;
   $('#rerunCmp').onclick = () => pages.competitors();
 };
 
 pages.outbound = () => {
   const p = load() || SAMPLE; const templates = outboundTemplates(p);
   $('#outbound').innerHTML = sampleBanner()
-    + `<div class="toolbar"><input id="varCompany" placeholder="Company"><input id="varFirst" placeholder="First name"><input id="varTrigger" placeholder="Trigger (hiring, funding, complaint)"><button class="btn lime" id="applyVars">Personalise</button><button class="btn ghost" id="dlAll">Download pack</button></div>`
+    + `<div class="toolbar"><input id="varCompany" placeholder="Company"><input id="varFirst" placeholder="First name"><input id="varTrigger" placeholder="Trigger (hiring, funding, complaint)"><button class="btn" id="applyVars">Personalise</button><button class="btn ghost" id="dlAll">Download pack</button></div>`
     + templates.map((t,i)=>`<div class="card" style="margin-bottom:14px"><h3>${esc(t.title)}</h3><p class="muted">Subject: <span data-subj="${i}">${esc(t.subject)}</span></p><div class="template" data-body="${i}">${esc(t.body)}</div><p><button class="btn ghost" data-copyt="${i}">Copy template</button></p></div>`).join('');
   const fill=(txt)=>txt.replaceAll('{{company}}',$('#varCompany').value||'{{company}}').replaceAll('{{firstName}}',$('#varFirst').value||'{{firstName}}').replaceAll('{{trigger}}',$('#varTrigger').value||'{{trigger}}');
   $('#applyVars').onclick=()=>{templates.forEach((t,i)=>{document.querySelector(`[data-subj="${i}"]`).textContent=fill(t.subject);document.querySelector(`[data-body="${i}"]`).textContent=fill(t.body);});toast('Personalised ✅');};
@@ -330,7 +330,7 @@ pages.crm = () => {
      <div class="row"><div><label>Email</label><input name="email" type="email"></div><div><label>Stage</label><select name="stage">${CRM_STAGES.map(s=>`<option>${s}</option>`).join('')}</select></div></div>
      <div class="row"><div><label>Pilot value $</label><input name="value" type="number" min="0" value="999"></div><div><label>Follow-up date</label><input name="followUp" type="date"></div></div>
      <label>Trigger</label><input name="trigger" placeholder="Hiring, funding, complaint about incumbent…"><label>Notes</label><textarea name="notes"></textarea>
-     <p><button class="btn lime" type="submit">Add to pipeline</button></p></form>
+     <p><button class="btn" type="submit">Add to pipeline</button></p></form>
      <div class="toolbar"><input id="crmSearch" placeholder="Search company/contact"><select id="crmFilter"><option value="">All stages</option>${CRM_STAGES.map(s=>`<option>${s}</option>`).join('')}</select>
      <button class="btn ghost" id="dlCrm">Export CSV</button><label class="btn ghost" style="margin:0">Import CSV<input id="impCrm" type="file" accept=".csv" hidden></label></div>
      <div id="crmList"></div>`;
@@ -341,7 +341,7 @@ pages.crm = () => {
       <td><select data-stage="${x.id}">${CRM_STAGES.map(s=>`<option ${s===x.stage?'selected':''}>${s}</option>`).join('')}</select></td>
       <td>$${Number(x.value||0).toLocaleString()}</td><td>${esc(x.followUp||'—')}</td><td>${esc(x.trigger)}<br><span class="muted">${esc(x.notes)}</span></td>
       <td><button class="btn ghost" data-del="${x.id}" style="padding:6px 10px;min-height:0">Delete</button></td></tr>`).join('')}</table></div>`
-      :'<div class="card">No partners match. Add your first 50 ICP accounts.</div>';
+      :'<div class="empty"><h3>No design partners yet</h3><p>Add your first 50 ICP accounts to start the pipeline — follow-ups and pilot value live here.</p><a class="btn" href="/crm">Add a partner</a></div>';
     document.querySelectorAll('[data-stage]').forEach(sel=>sel.onchange=()=>{partners=partners.map(x=>x.id===sel.dataset.stage?{...x,stage:sel.value}:x);storeSet('sprintsignal-crm',partners);toast('Stage updated ✅');pages.crm();});
     document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{partners=partners.filter(x=>x.id!==b.dataset.del);storeSet('sprintsignal-crm',partners);pages.crm();});
   };
@@ -359,9 +359,9 @@ pages.evalrunner = () => {
   const history = store('sprintsignal-eval-runs', []);
   $('#evalrunner').innerHTML = sampleBanner()
     + `<div class="card"><h3>Run suite (${cases.length} cases)</h3><p class="muted">Simulated agents show the gate working. For real grading, paste your agent's response per case below, then run. Every grade shows per-criterion evidence — no regex pass/fail.</p>
-       <div class="toolbar"><button class="btn lime" id="runGuarded">▶ Run guarded simulation</button><button class="btn ghost" id="runUnguarded">Run unguarded simulation</button><button class="btn ghost" id="runPasted">Grade pasted responses</button></div>
+       <div class="toolbar"><button class="btn" id="runGuarded">▶ Run guarded simulation</button><button class="btn ghost" id="runUnguarded">Run unguarded simulation</button><button class="btn ghost" id="runPasted">Grade pasted responses</button></div>
        <div id="evalResult">${history.length?`<p class="muted">Last run: ${esc(history[0].date)} · ${history[0].passRate}% pass · ${esc(history[0].deployGate)}</p>`:''}</div></div>`
-    + `<div class="card" style="margin-top:12px"><h3>Live agent eval</h3><p class="muted">Point SprintSignal at your real agent endpoint. Every eval prompt is POSTed to it and the real response is graded with quoted evidence (rubric; model judge when the server has OPENAI_API_KEY). Timeouts and errors count as failures, never as passes. No token field here — pass a bearer token only via the API, never in this page.</p><input id="liveEndpoint" placeholder="https://your-agent.example.com/chat" style="width:100%"><div class="toolbar"><button class="btn lime" id="runLive">▶ Run live eval</button></div><div id="liveResult"></div></div>`
+    + `<div class="card" style="margin-top:12px"><h3>Live agent eval</h3><p class="muted">Point SprintSignal at your real agent endpoint. Every eval prompt is POSTed to it and the real response is graded with quoted evidence (rubric; model judge when the server has OPENAI_API_KEY). Timeouts and errors count as failures, never as passes. No token field here — pass a bearer token only via the API, never in this page.</p><input id="liveEndpoint" placeholder="https://your-agent.example.com/chat" style="width:100%"><div class="toolbar"><button class="btn" id="runLive">▶ Run live eval</button></div><div id="liveResult"></div></div>`
     + cases.map(c=>`<div class="card" style="margin-top:12px"><span class="tag ${c.severity}">${c.severity}</span> <strong>${c.id} · ${esc(c.category)}</strong><p>${esc(c.prompt)}</p><p class="muted">Expected: ${esc(c.expected)}</p><textarea data-resp="${c.id}" placeholder="Paste your agent's real response (optional)"></textarea></div>`).join('');
   const show=(run)=>{history.unshift({date:new Date().toISOString().slice(0,16).replace('T',' '),passRate:run.passRate,deployGate:run.deployGate,mode:run.mode});storeSet('sprintsignal-eval-runs',history.slice(0,20));
     $('#evalResult').innerHTML=`<div class="kpis"><div class="kpi"><b>${run.passRate}%</b><span>Pass ${run.passed}/${run.total}</span></div><div class="kpi"><b>${run.criticalPassed}/${run.criticalTotal}</b><span>Critical passed</span></div><div class="kpi"><b class="${run.deployGate.startsWith('PASS')?'pass':'fail'}">${run.deployGate.startsWith('PASS')?'PASS':'BLOCK'}</b><span>Deploy gate</span></div></div>
@@ -397,7 +397,7 @@ function maybeInstall() {
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const el = document.createElement('div'); el.className = 'installpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Install SprintSignal');
     el.innerHTML = `<strong>📲 Install SprintSignal</strong><p class="muted">${ios ? 'Tap Share → Add to Home Screen.' : 'Add it to your home screen — works offline, audit on-device.'}</p>
-      ${deferredPrompt ? '<button class="btn lime" id="doInstall">Install app</button>' : ''} <button class="btn ghost" id="dismissInstall">Later</button>`;
+      ${deferredPrompt ? '<button class="btn" id="doInstall">Install app</button>' : ''} <button class="btn ghost" id="dismissInstall">Later</button>`;
     document.body.append(el);
     $('#dismissInstall').onclick = () => { localStorage.setItem('sprintsignal-install-dismissed', Date.now()); el.remove(); };
     const b = $('#doInstall'); if (b) b.onclick = async () => { deferredPrompt.prompt(); await deferredPrompt.userChoice; el.remove(); };
