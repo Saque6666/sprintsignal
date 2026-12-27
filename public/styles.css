@@ -1,7 +1,7 @@
-/* SprintSignal v3.1.0 — premium ink + indigo design system.
+/* SprintSignal v3.1.2 — premium ink + indigo design system.
    Palette: ink #0B1220, surface #FFFFFF, muted slate #475569, hairline #E2E8F0,
    accent indigo #4F46E5 (hover #4338CA), accent-soft #EEF2FF, cyan #0891B2 (data/links only),
-   success #059669, warning #D97706, danger #DC2626. No legacy palette. *
+   success #059669, warning #D97706, danger #DC2626. No legacy palette. */
 :root{--ink:#0B1220;--accent:#4F46E5;--accent-hover:#4338CA;--accent-soft:#EEF2FF;--accent-text:#4338CA;--cyan:#0891B2;--bg:#F8FAFC;--card:#FFFFFF;--muted:#475569;--line:#E2E8F0;--bad:#DC2626;--warn:#D97706;--ok:#059669;--radius:12px;--shadow:0 1px 3px rgba(15,23,42,.06);--shadow-lg:0 8px 24px rgba(15,23,42,.08)}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;font-size:16px}
 h1,h2,h3,h4{letter-spacing:-.02em;line-height:1.2}

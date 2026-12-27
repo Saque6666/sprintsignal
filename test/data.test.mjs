@@ -145,7 +145,7 @@ test('HTTP: accounts + data flow end to end', async () => {
   try {
     // Health reports v3 and the file backend (no Blob token in tests).
     const health = await req(base, '/api/health');
-    assert.equal(health.body.version, '3.1.1');
+    assert.equal(health.body.version, '3.1.2');
     assert.equal(health.body.storage.backend, 'file');
     assert.equal(health.body.storage.blobConfigured, false);
 

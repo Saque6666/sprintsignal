@@ -48,11 +48,11 @@ test('light and dark theme blocks exist', () => {
   assert.match(css, /--accent:#818CF8/); // lightened indigo for text on dark
 });
 
-test('all pages reference styles.css with ?v=3.1.1 and ink theme-color', () => {
+test('all pages reference styles.css with ?v=3.1.2 and ink theme-color', () => {
   assert.equal(pages.length, 25);
   for (const p of pages) {
     const html = fs.readFileSync(path.join(root, p), 'utf8');
-    assert.ok(html.includes('/styles.css?v=3.1.1'), `${p} missing styles.css?v=3.1.1`);
+    assert.ok(html.includes('/styles.css?v=3.1.2'), `${p} missing styles.css?v=3.1.2`);
     assert.ok(html.includes('content="#0B1220"'), `${p} missing ink theme-color`);
     assert.doesNotMatch(html, /\?v=3\.0\.0/, p);
     assert.doesNotMatch(html, /btn lime/, p);
@@ -68,17 +68,17 @@ test('hero is light ink-on-white with indigo eyebrow pill and one indigo CTA', (
   assert.match(css, /\.hero \.btn\.ghost\{[^}]*color:var\(--ink\)/);
 });
 
-test('version 3.1.1 everywhere it is shown', () => {
+test('version 3.1.2 everywhere it is shown', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '3.1.1');
+  assert.equal(pkg.version, '3.1.2');
   const sw = fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes('sprintsignal-v3.1.1'), 'service worker cache name');
+  assert.ok(sw.includes('sprintsignal-v3.1.2'), 'service worker cache name');
   assert.doesNotMatch(sw, /3\.0\.0/);
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest.webmanifest'), 'utf8'));
   assert.equal(manifest.theme_color, '#0B1220');
   assert.equal(manifest.background_color, '#0B1220');
   const server = fs.readFileSync(path.join(root, 'src/server.mjs'), 'utf8');
-  assert.match(server, /const VERSION = '3\.1\.1'/);
+  assert.match(server, /const VERSION = '3\.1\.2'/);
 });
 
 test('typography and component tokens', () => {
@@ -123,16 +123,16 @@ print('ICONS-OK')
 
 test('icons are cache-busted and precached by the service worker', () => {
   const sw = fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes('/icons/icon-192.png?v=3.1.1'), 'SW precaches icon-192');
-  assert.ok(sw.includes('/icons/icon-512.png?v=3.1.1'), 'SW precaches icon-512');
-  assert.ok(sw.includes('sprintsignal-v3.1.1'), 'SW cache name bumped');
+  assert.ok(sw.includes('/icons/icon-192.png?v=3.1.2'), 'SW precaches icon-192');
+  assert.ok(sw.includes('/icons/icon-512.png?v=3.1.2'), 'SW precaches icon-512');
+  assert.ok(sw.includes('sprintsignal-v3.1.2'), 'SW cache name bumped');
   assert.ok(fs.existsSync(path.join(root, 'public/icons/icon-192.png')));
   assert.ok(fs.existsSync(path.join(root, 'public/icons/icon-512.png')));
   assert.ok(fs.existsSync(path.join(root, 'public/icons/favicon-32.png')));
   for (const p of pages) {
     const html = fs.readFileSync(path.join(root, p), 'utf8');
-    assert.ok(html.includes("/icons/icon-192.png?v=3.1.1"), `${p} icon not cache-busted`);
-    assert.ok(html.includes('favicon-32.png?v=3.1.1'), `${p} missing favicon`);
+    assert.ok(html.includes("/icons/icon-192.png?v=3.1.2"), `${p} icon not cache-busted`);
+    assert.ok(html.includes('favicon-32.png?v=3.1.2'), `${p} missing favicon`);
     assert.ok(html.includes('.logo img{width:38px'), `${p} missing critical-CSS logo guard`);
   }
 });

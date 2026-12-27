@@ -135,7 +135,7 @@ test('v2 HTTP routes and APIs', async () => {
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     const health = await (await fetch(base + '/api/health')).json();
-    assert.equal(health.version, '3.1.1');
+    assert.equal(health.version, '3.1.2');
     for (const route of ['/citations','/competitors','/outbound','/crm','/eval-runner']) {
       assert.equal((await fetch(base + route)).status, 200, route);
     }
