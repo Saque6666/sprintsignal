@@ -1,4 +1,4 @@
-import { audit, SAMPLE, reportMarkdown, outboundTemplates, crmSummary, crmCsv, CRM_STAGES, runEvalSuite, generateEvals } from '/engine.mjs?v=3.1.0';
+import { audit, SAMPLE, reportMarkdown, outboundTemplates, crmSummary, crmCsv, CRM_STAGES, runEvalSuite, generateEvals } from '/engine.mjs?v=3.1.1';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

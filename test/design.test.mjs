@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const css = fs.readFileSync(path.join(root, 'public/styles.css'), 'utf8');
@@ -47,11 +48,11 @@ test('light and dark theme blocks exist', () => {
   assert.match(css, /--accent:#818CF8/); // lightened indigo for text on dark
 });
 
-test('all pages reference styles.css with ?v=3.1.0 and ink theme-color', () => {
+test('all pages reference styles.css with ?v=3.1.1 and ink theme-color', () => {
   assert.equal(pages.length, 25);
   for (const p of pages) {
     const html = fs.readFileSync(path.join(root, p), 'utf8');
-    assert.ok(html.includes('/styles.css?v=3.1.0'), `${p} missing styles.css?v=3.1.0`);
+    assert.ok(html.includes('/styles.css?v=3.1.1'), `${p} missing styles.css?v=3.1.1`);
     assert.ok(html.includes('content="#0B1220"'), `${p} missing ink theme-color`);
     assert.doesNotMatch(html, /\?v=3\.0\.0/, p);
     assert.doesNotMatch(html, /btn lime/, p);
@@ -67,17 +68,17 @@ test('hero is light ink-on-white with indigo eyebrow pill and one indigo CTA', (
   assert.match(css, /\.hero \.btn\.ghost\{[^}]*color:var\(--ink\)/);
 });
 
-test('version 3.1.0 everywhere it is shown', () => {
+test('version 3.1.1 everywhere it is shown', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '3.1.0');
+  assert.equal(pkg.version, '3.1.1');
   const sw = fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes('sprintsignal-v3.1.0'), 'service worker cache name');
+  assert.ok(sw.includes('sprintsignal-v3.1.1'), 'service worker cache name');
   assert.doesNotMatch(sw, /3\.0\.0/);
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest.webmanifest'), 'utf8'));
   assert.equal(manifest.theme_color, '#0B1220');
   assert.equal(manifest.background_color, '#0B1220');
   const server = fs.readFileSync(path.join(root, 'src/server.mjs'), 'utf8');
-  assert.match(server, /const VERSION = '3\.1\.0'/);
+  assert.match(server, /const VERSION = '3\.1\.1'/);
 });
 
 test('typography and component tokens', () => {
@@ -91,4 +92,47 @@ test('typography and component tokens', () => {
   assert.match(css, /footer\{[^}]*background:#0B1220/);
   assert.match(css, /\.bottomnav\{[^}]*background:#0B1220/);
   assert.match(css, /\.top\{[^}]*backdrop-filter:blur\(12px\)/);
+});
+
+test('icons are the new indigo/ink logo: zero green-dominant pixels', () => {
+  // Pixel check via Python/PIL (present in the build environment); skip gracefully if unavailable.
+  let out;
+  try {
+    out = execFileSync('python3', ['-c', `
+from PIL import Image
+from collections import Counter
+for f in ['public/icons/icon-192.png', 'public/icons/icon-512.png']:
+    im = Image.open(f).convert('RGB')
+    c = Counter(im.getdata())
+    green = sum(v for (r,g,b),v in c.items() if g>120 and g>r+40 and g>b+40)
+    print(f, 'green-dominant:', green)
+    assert green == 0, f + ' still has green pixels'
+    top = c.most_common(1)[0][0]
+    assert top[2] > top[0] or top == (8,17,34) or top == (8,17,32), 'dominant colour is not ink/indigo'
+print('ICONS-OK')
+`], { encoding: 'utf8' });
+  } catch (e) {
+    if (String(e.message).includes('No module named PIL') || String(e.message).includes('python3')) {
+      console.log('icon pixel check skipped: PIL unavailable');
+      return;
+    }
+    throw e;
+  }
+  assert.ok(out.includes('ICONS-OK'), out);
+});
+
+test('icons are cache-busted and precached by the service worker', () => {
+  const sw = fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8');
+  assert.ok(sw.includes('/icons/icon-192.png?v=3.1.1'), 'SW precaches icon-192');
+  assert.ok(sw.includes('/icons/icon-512.png?v=3.1.1'), 'SW precaches icon-512');
+  assert.ok(sw.includes('sprintsignal-v3.1.1'), 'SW cache name bumped');
+  assert.ok(fs.existsSync(path.join(root, 'public/icons/icon-192.png')));
+  assert.ok(fs.existsSync(path.join(root, 'public/icons/icon-512.png')));
+  assert.ok(fs.existsSync(path.join(root, 'public/icons/favicon-32.png')));
+  for (const p of pages) {
+    const html = fs.readFileSync(path.join(root, p), 'utf8');
+    assert.ok(html.includes("/icons/icon-192.png?v=3.1.1"), `${p} icon not cache-busted`);
+    assert.ok(html.includes('favicon-32.png?v=3.1.1'), `${p} missing favicon`);
+    assert.ok(html.includes('.logo img{width:38px'), `${p} missing critical-CSS logo guard`);
+  }
 });
