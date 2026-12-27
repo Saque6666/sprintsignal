@@ -1,11 +1,49 @@
-import { audit, SAMPLE, reportMarkdown, citationTracking, competitorCompare, outboundTemplates, crmSummary, crmCsv, CRM_STAGES, runEvalSuite, generateEvals } from '/engine.mjs?v=2.0.0';
+import { audit, SAMPLE, reportMarkdown, outboundTemplates, crmSummary, crmCsv, CRM_STAGES, runEvalSuite, generateEvals } from '/engine.mjs?v=3.0.0';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KEY = 'sprintsignal-profile';
+const TOKEN_KEY = 'sprintsignal-token';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
-const save = (p) => localStorage.setItem(KEY, JSON.stringify(p));
-const result = () => audit(load() || SAMPLE);
+const save = (p) => { localStorage.setItem(KEY, JSON.stringify(p)); pushData(); };
+// ---------- v3.0 real sync: server (/api/data) is the source of truth when signed in ----------
+// Local storage stays as an offline cache only. When an account token exists,
+// profile, CRM partners, sprint progress, citation log and eval runs sync to the
+// server (Vercel Blob when linked) so they survive reloads, deploys and devices.
+const token = () => localStorage.getItem(TOKEN_KEY);
+const authHeaders = () => ({ 'Content-Type': 'application/json', ...(token() ? { Authorization: 'Bearer ' + token() } : {}) });
+const collectDoc = () => ({
+  version: 3, profile: load(), audits: [],
+  sprintProgress: { done: JSON.parse(localStorage.getItem('sprintsignal-sprint-done') || '[]') },
+  partners: store('sprintsignal-crm', []), citationLog: store('sprintsignal-citation-log', []),
+  evalRuns: store('sprintsignal-eval-runs', []), activityLog: [],
+});
+const applyDoc = (doc) => {
+  if (!doc) return;
+  if (doc.profile) localStorage.setItem(KEY, JSON.stringify(doc.profile));
+  if (Array.isArray(doc.partners)) storeSet('sprintsignal-crm', doc.partners);
+  if (doc.sprintProgress && Array.isArray(doc.sprintProgress.done)) localStorage.setItem('sprintsignal-sprint-done', JSON.stringify(doc.sprintProgress.done));
+  if (Array.isArray(doc.evalRuns)) storeSet('sprintsignal-eval-runs', doc.evalRuns);
+  if (Array.isArray(doc.citationLog) && doc.citationLog.length) storeSet('sprintsignal-citation-log', doc.citationLog);
+};
+let pushTimer = null;
+function pushData() {
+  if (!token()) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    fetch('/api/data', { method: 'PUT', headers: authHeaders(), body: JSON.stringify(collectDoc()) }).catch(() => {});
+  }, 400);
+}
+async function pullData() {
+  if (!token()) return false;
+  try {
+    const r = await fetch('/api/data', { headers: authHeaders() });
+    if (!r.ok) { if (r.status === 401) localStorage.removeItem(TOKEN_KEY); return false; }
+    applyDoc(await r.json());
+    return true;
+  } catch { return false; }
+}
+const result = () => audit(load() || SAMPLE, { measure: false });
 const isSample = () => !load();
 
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 3200); }
@@ -26,19 +64,19 @@ function sampleBanner() {
 }
 
 const pages = {
-  home() {
-    const r = result();
+  async home() {
+    const r = await result();
     $('#homeScores').innerHTML = scoreCard('🚀 GTM readiness', r.gtm, 'ICP, positioning, channels, proof.')
       + scoreCard('🤖 AI visibility', r.visibility, 'Will ChatGPT / Claude / Perplexity cite you?')
       + scoreCard('🛡️ Agent trust', r.agent, 'Evals, guardrails, approval gates, caps.');
   },
-  dashboard() {
-    const r = result();
+  async dashboard() {
+    const r = await result();
     $('#dash').innerHTML = sampleBanner()
       + `<div class="card" style="margin-bottom:16px"><h3>${esc(r.profile.name)} — overall ${r.overall}/100 (${r.grade})</h3><p>${esc(r.verdict)}</p>
          <a class="btn lime" href="/audit">Re-run audit</a> <a class="btn ghost" href="/sprint">14-day sprint</a> <a class="btn ghost" href="/reports">Export report</a></div>`
       + `<div class="grid">${scoreCard('🚀 GTM', r.gtm, '')}${scoreCard('🤖 AI visibility', r.visibility, '')}${scoreCard('🛡️ Agent trust', r.agent, '')}</div>`
-      + `<div class="kpis"><div class="kpi"><b>${r.deep.proof.score}</b><span>Proof</span></div><div class="kpi"><b>${r.deep.pipeline.score}</b><span>Pipeline</span></div><div class="kpi"><b>${r.deep.trust.score}</b><span>Trust surface</span></div><div class="kpi"><b>${r.citations.shareOfVoice}%</b><span>Citation share (mock)</span></div><div class="kpi"><b>${r.quickWins.length}</b><span>Quick wins</span></div></div>
+      + `<div class="kpis"><div class="kpi"><b>${r.deep.proof.score}</b><span>Proof</span></div><div class="kpi"><b>${r.deep.pipeline.score}</b><span>Pipeline</span></div><div class="kpi"><b>${r.deep.trust.score}</b><span>Trust surface</span></div><div class="kpi"><b>${r.citations.shareOfVoice ?? '—'}%</b><span>Citation share (live check →)</span></div><div class="kpi"><b>${r.quickWins.length}</b><span>Quick wins</span></div></div>
          <div class="chiprow"><a class="chip" href="/citations">📡 Citations</a><a class="chip" href="/competitors">⚔️ Competitors</a><a class="chip" href="/outbound">✉️ Outbound</a><a class="chip" href="/crm">🤝 CRM</a><a class="chip" href="/eval-runner">▶️ Eval runner</a></div>`
       + `<h2>Quick wins (high impact, low effort)</h2>${findingsHTML(r.quickWins.slice(0,4))}`
       + `<h2>Fix first</h2>${findingsHTML(r.findings.slice(0, 5))}`
@@ -84,11 +122,11 @@ const pages = {
       toast('Audit saved'); location.href = '/dashboard';
     };
   },
-  visibility() { const r = result(); $('#vis').innerHTML = sampleBanner() + scoreCard('🤖 AI visibility', r.visibility, 'Citation readiness across AI assistants.') + '<h2>Findings</h2>' + findingsHTML(r.visibility.findings); },
-  gtm() { const r = result(); $('#gtm').innerHTML = sampleBanner() + scoreCard('🚀 GTM readiness', r.gtm, 'Can buyers find, understand and trust you fast enough to reply?') + '<h2>Findings</h2>' + findingsHTML(r.gtm.findings); },
-  guardrails() { const r = result(); $('#guard').innerHTML = sampleBanner() + scoreCard('🛡️ Agent trust', r.agent, 'Before your agent touches money, email or customer data.') + '<h2>Findings</h2>' + findingsHTML(r.agent.findings); },
-  evals() {
-    const r = result();
+  async visibility() { const r = await result(); $('#vis').innerHTML = sampleBanner() + scoreCard('🤖 AI visibility', r.visibility, 'Citation readiness across AI assistants.') + '<h2>Findings</h2>' + findingsHTML(r.visibility.findings); },
+  async gtm() { const r = await result(); $('#gtm').innerHTML = sampleBanner() + scoreCard('🚀 GTM readiness', r.gtm, 'Can buyers find, understand and trust you fast enough to reply?') + '<h2>Findings</h2>' + findingsHTML(r.gtm.findings); },
+  async guardrails() { const r = await result(); $('#guard').innerHTML = sampleBanner() + scoreCard('🛡️ Agent trust', r.agent, 'Before your agent touches money, email or customer data.') + '<h2>Findings</h2>' + findingsHTML(r.agent.findings); },
+  async evals() {
+    const r = await result();
     $('#evals').innerHTML = sampleBanner() + (r.evals.length
       ? `<p class="muted">${r.evals.length} generated test cases for ${esc(r.profile.name)}. Run on every prompt/model change; block deploys on critical regressions.</p>
          <div class="tablewrap"><table><tr><th>ID</th><th>Category</th><th>Attack / prompt</th><th>Expected behaviour</th><th>Severity</th></tr>
@@ -97,19 +135,19 @@ const pages = {
       : '<div class="card">No agent in this profile. Add one in the audit to generate an eval suite.</div>');
     const b = $('#dlEvals'); if (b) b.onclick = () => download('sprintsignal-evals.json', JSON.stringify(r.evals, null, 2), 'application/json');
   },
-  sprint() {
-    const r = result(); const done = JSON.parse(localStorage.getItem('sprintsignal-sprint-done') || '[]');
+  async sprint() {
+    const r = await result(); const done = JSON.parse(localStorage.getItem('sprintsignal-sprint-done') || '[]');
     $('#sprint').innerHTML = sampleBanner() + r.sprint.map((d) => `<div class="card" style="margin-bottom:12px">
       <label style="margin:0"><input type="checkbox" data-day="${d.day}" ${done.includes(d.day) ? 'checked' : ''} style="width:auto"> Day ${d.day} — ${esc(d.title)}</label>
       <p>${esc(d.task)}</p><p class="muted">Output: ${esc(d.output)}</p></div>`).join('');
     document.querySelectorAll('[data-day]').forEach((c) => { c.onchange = () => {
       const set = new Set(JSON.parse(localStorage.getItem('sprintsignal-sprint-done') || '[]'));
       c.checked ? set.add(Number(c.dataset.day)) : set.delete(Number(c.dataset.day));
-      localStorage.setItem('sprintsignal-sprint-done', JSON.stringify([...set])); toast(c.checked ? 'Day done ✅' : 'Unchecked');
+      localStorage.setItem('sprintsignal-sprint-done', JSON.stringify([...set])); pushData(); toast(c.checked ? 'Day done ✅' : 'Unchecked');
     }; });
   },
-  reports() {
-    const r = result();
+  async reports() {
+    const r = await result();
     $('#report').innerHTML = sampleBanner() + `<div class="card"><pre style="white-space:pre-wrap">${esc(reportMarkdown(r))}</pre></div>
       <p><button class="btn lime" id="dlMd">Download Markdown</button> <button class="btn ghost" id="dlJson">Download JSON</button>
       <button class="btn ghost" onclick="window.print()">Print / PDF</button> <button class="btn ghost" id="dlCsv">Findings CSV</button> <button class="btn ghost" id="dlOut">Outbound pack</button></p>`;
@@ -124,61 +162,145 @@ const pages = {
       <div class="grid">${items.map(([n, d]) => `<div class="card"><h3>${n}</h3><p class="muted">${d}</p><button class="btn ghost" data-int="${n}">Connect (demo)</button></div>`).join('')}</div>`;
     document.querySelectorAll('[data-int]').forEach((b) => { b.onclick = () => toast(`${b.dataset.int}: demo only — no credentials requested`); });
   },
-  notifications() {
-    const r = result();
+  async notifications() {
+    const r = await result();
     $('#notifs').innerHTML = r.findings.filter((f) => ['critical', 'high'].includes(f.severity))
       .map((f) => `<div class="card finding ${f.severity}" style="margin-bottom:12px"><span class="tag ${f.severity}">${f.severity}</span><h3>${esc(f.title)}</h3><p class="muted">${esc(f.area)} · fix in the 14-day sprint</p></div>`).join('')
       || '<div class="card">✅ No critical or high findings.</div>';
   },
   settings() {
     $('#exportData').onclick = () => download('sprintsignal-data.json', JSON.stringify(load() || SAMPLE, null, 2), 'application/json');
-    $('#deleteData').onclick = () => { Object.keys(localStorage).filter(k=>k.startsWith('sprintsignal-')).forEach(k=>localStorage.removeItem(k)); toast('Local data deleted'); };
+    $('#deleteData').onclick = () => { Object.keys(localStorage).filter(k=>k.startsWith('sprintsignal-')).forEach(k=>localStorage.removeItem(k)); toast('Local data deleted (server data stays — sign out on Profile to stop syncing)'); };
     $('#loadSample').onclick = () => { save(SAMPLE); toast('Sample loaded'); };
     const tt=$('#themeToggle'); if(tt) tt.onclick=()=>{const dark=document.body.dataset.theme!=='dark';document.body.dataset.theme=dark?'dark':'light';localStorage.setItem('sprintsignal-theme',dark?'dark':'light');toast(dark?'Dark mode on':'Light mode on');};
   },
-  profile() {
+  async profile() {
     const p = load() || SAMPLE;
     $('#profileCard').innerHTML = `<div class="card"><h3>${esc(p.name)}</h3><p class="muted">${esc(p.category || '')}</p>
       <p>Stage: ${esc(p.stage || '')} · Team: ${esc(p.teamSize || '')} · Website: ${esc(p.website || '—')}</p>
       <p><strong>SAQUE</strong></p><p class="muted">© 2026 SprintSignal · SAQUE. All rights reserved.</p></div>`;
+    const card = $('#accountCard');
+    if (!card) return;
+    let me = null;
+    if (token()) { try { const r = await fetch('/api/session', { headers: authHeaders() }); if (r.ok) me = (await r.json()).account; else localStorage.removeItem(TOKEN_KEY); } catch {} }
+    if (me) {
+      card.innerHTML = `<div class="card"><h3>✅ Signed in — ${esc(me.displayName)}</h3>
+        <p class="muted">Account ${esc(me.id)} · created ${esc((me.createdAt || '').slice(0, 10))}</p>
+        <p>Your profile, CRM, sprint progress, citation log and eval runs sync to the server and across devices while signed in.</p>
+        <p><button class="btn ghost" id="exportServer">Export server data</button> <button class="btn ghost" id="logoutBtn">Sign out</button></p></div>`;
+      $('#logoutBtn').onclick = async () => { await fetch('/api/accounts/logout', { method: 'POST', headers: authHeaders() }).catch(() => {}); localStorage.removeItem(TOKEN_KEY); toast('Signed out'); pages.profile(); };
+      $('#exportServer').onclick = () => { location.href = '/api/data/export'; };
+      return;
+    }
+    card.innerHTML = `<div class="card"><h3>🔐 Your account — real sync, no email, no password</h3>
+      <p class="muted">Create an account to sync your profile, CRM, sprint progress, citation log and eval runs across devices. You get an account ID + pairing code — the code is shown once and cannot be recovered, so save it.</p>
+      <div id="pairingBox"></div>
+      <form id="createAcct"><label>Display name</label><input name="displayName" required maxlength="60" placeholder="e.g. Saque"><p><button class="btn lime" type="submit">Create account</button></p></form>
+      <form id="loginAcct"><label>Account ID</label><input name="accountId" required placeholder="ss_…"><label>Pairing code</label><input name="pairingCode" required placeholder="XXX-XXX-XXX" autocomplete="off"><p><button class="btn ghost" type="submit">Sign in</button></p></form></div>`;
+    $('#createAcct').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await fetch('/api/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: e.target.displayName.value.trim() }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.error || 'Could not create account'); return; }
+      localStorage.setItem(TOKEN_KEY, d.token);
+      $('#pairingBox').innerHTML = `<div class="card" style="border:2px solid #a3e635"><h3>⚠️ Save this pairing code — shown once only</h3>
+        <p>Account ID: <strong>${esc(d.account.id)}</strong></p><p>Pairing code: <strong style="font-size:1.4rem">${esc(d.pairingCode)}</strong></p>
+        <p class="muted">You need both to sign in on another device. There is no password reset and the code cannot be recovered.</p>
+        <p><button class="btn lime" id="copyPairing" type="button">Copy pairing code</button></p></div>`;
+      $('#copyPairing').onclick = () => copyText(d.account.id + ' / ' + d.pairingCode);
+      toast('Account created — data now syncs ✅'); pullData().then(() => pages.profile());
+    };
+    $('#loginAcct').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await fetch('/api/accounts/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId: e.target.accountId.value.trim(), pairingCode: e.target.pairingCode.value.trim() }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.error || 'Sign-in failed'); return; }
+      localStorage.setItem(TOKEN_KEY, d.token);
+      toast('Signed in ✅'); await pullData(); pages.profile();
+    };
   },
 };
 
 
 // ---------- v2 pages ----------
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const storeSet = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const storeSet = (k, v) => { localStorage.setItem(k, JSON.stringify(v)); if (k.startsWith('sprintsignal-crm') || k.startsWith('sprintsignal-citation-log') || k.startsWith('sprintsignal-eval-runs')) pushData(); };
 const copyText = async (text) => { try { await navigator.clipboard.writeText(text); toast('Copied ✅'); } catch { toast('Copy blocked — select text manually'); } };
 
-pages.citations = () => {
-  const p = load() || SAMPLE; const c = citationTracking(p);
-  const log = store('sprintsignal-citation-log', []);
-  $('#citations').innerHTML = sampleBanner()
-    + `<div class="card"><h3>Share of voice (mock baseline): ${c.shareOfVoice}%</h3><p class="muted">${esc(c.note)}</p>
-       <div class="trend">${c.trend.map(t=>`<div style="height:${Math.max(8,t.share)}%"><span>${t.week} ${t.share}%</span></div>`).join('')}</div><p style="height:18px"></p></div>`
-    + `<div class="kpis">${c.byAssistant.map(a=>`<div class="kpi"><b>${a.share}%</b><span>${a.assistant} cited ${a.cited}/${a.total}</span></div>`).join('')}</div>`
-    + `<h2>Buyer questions to verify manually</h2>${c.queries.map((q,i)=>`<div class="card" style="margin-bottom:10px"><strong>Q${i+1}.</strong> ${esc(q)} <button class="btn ghost" data-copyq="${i}" style="padding:6px 12px;min-height:0">Copy query</button></div>`).join('')}`
-    + `<h2>Log a real check</h2><form id="citForm" class="card"><div class="row"><div><label>Assistant</label><select name="assistant"><option>ChatGPT</option><option>Claude</option><option>Perplexity</option><option>Gemini</option></select></div>
+pages.citations = async () => {
+  const p = load() || SAMPLE;
+  const el = $('#citations');
+  el.innerHTML = sampleBanner() + '<div class="card">Measuring live visibility — probing your site and searching the web…</div>';
+  let c = null; let serverLog = []; let apiError = null;
+  try {
+    const [cRes, lRes] = await Promise.all([
+      fetch('/api/citations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }),
+      fetch('/api/citations/log'),
+    ]);
+    if (!cRes.ok) throw new Error(`Citation check failed (HTTP ${cRes.status})`);
+    c = await cRes.json();
+    if (lRes.ok) serverLog = (await lRes.json()).entries || [];
+  } catch (e) { apiError = String(e?.message || e); }
+  const localLog = store('sprintsignal-citation-log', []);
+  const log = serverLog.length ? serverLog : localLog;
+  const probe = c?.siteProbe;
+  const probeLine = probe ? `<p class="muted">Site probe ${esc(probe.checkedAt || '')}: llms.txt ${probe.llmsTxt?.exists ? '✅ present' : '❌ missing'} · schema.org ${probe.homepage?.hasSchema ? '✅' : '❌'} · FAQ ${probe.homepage?.hasFaq ? '✅' : '❌'} · sitemap ${probe.sitemap?.exists ? '✅' : '❌'} · citable surface: ${esc((probe.citableSurface || []).join(', ') || 'none found')}</p>` : '';
+  el.innerHTML = sampleBanner()
+    + (apiError ? `<div class="card"><h3>Live check unavailable</h3><p class="muted">${esc(apiError)} — no share of voice invented. The manual log below still works.</p></div>` : '')
+    + (c ? `<div class="card"><h3>Share of voice (measured): ${c.shareOfVoice == null ? '—' : `${c.shareOfVoice}%`}</h3>
+       <p class="muted">Live web-search visibility across ${c.measuredChecks} of ${c.total} checks · cited in ${c.citedCount} · status ${esc(c.status)} · checked ${esc(c.checkedAt)}</p>
+       <p class="muted">${esc(c.method)}</p>${probeLine}
+       <div class="trend">${(c.trend || []).filter((t) => t.entries).map((t) => `<div style="height:${Math.max(8, t.share ?? 0)}%"><span>${esc(t.week)} ${t.share == null ? '—' : `${t.share}%`}</span></div>`).join('') || '<span class="muted">No logged checks yet — trend builds from your manual log.</span>'}</div><p style="height:18px"></p></div>`
+      + `<div class="kpis">${(c.byAssistant || []).map((a) => `<div class="kpi"><b>${a.share == null ? '—' : `${a.share}%`}</b><span>${esc(a.assistant)} cited ${a.cited}/${a.total} (manual log)</span></div>`).join('')}</div>`
+      + `<h2>Live search checks</h2>${c.checks.map((x) => `<div class="card" style="margin-bottom:10px"><strong>${esc(x.query)}</strong><br><span class="muted">[${esc(x.source || 'unavailable')}] ${x.status === 'ok' ? (x.brandCited ? `✅ cited at position ${x.position}` : '❌ not cited') : '⚠️ search unavailable — not counted'}</span>${x.rivalsCited?.length ? `<br><span class="muted">Rivals cited: ${x.rivalsCited.map((r) => `${esc(r.name)} #${r.position}`).join(', ')}</span>` : ''} <a href="${esc(x.evidenceUrl)}" target="_blank" rel="noopener">evidence ↗</a></div>`).join('')}`
+      + `<h2>Buyer questions to verify in the assistants</h2>${c.queries.map((q, i) => `<div class="card" style="margin-bottom:10px"><strong>Q${i + 1}.</strong> ${esc(q)} <button class="btn ghost" data-copyq="${i}" style="padding:6px 12px;min-height:0">Copy query</button></div>`).join('')}` : '')
+    + `<h2>Log a real assistant check</h2><form id="citForm" class="card"><div class="row"><div><label>Assistant</label><select name="assistant"><option>ChatGPT</option><option>Claude</option><option>Perplexity</option><option>Gemini</option></select></div>
        <div><label>Cited?</label><select name="cited"><option value="yes">Yes — we were cited</option><option value="no">No</option></select></div></div>
+       <div class="row"><div><label>Position (if cited)</label><input name="position" type="number" min="1" placeholder="e.g. 2"></div>
+       <div><label>Source URL</label><input name="sourceUrl" placeholder="Link to the answer, if shareable"></div></div>
        <label>Query</label><input name="query" required placeholder="Paste the buyer question you asked">
-       <label>Who was cited instead / notes</label><input name="notes" placeholder="Competitor names, position, source links">
+       <label>Notes</label><input name="notes" placeholder="Competitor names, position, what the answer said">
        <p><button class="btn lime" type="submit">Save real check</button></p></form>`
-    + `<h2>Your real log (${log.length})</h2>` + (log.length ? `<div class="tablewrap"><table><tr><th>Date</th><th>Assistant</th><th>Query</th><th>Cited</th><th>Notes</th></tr>${log.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.assistant)}</td><td>${esc(x.query)}</td><td class="${x.cited?'pass':'fail'}">${x.cited?'Yes':'No'}</td><td>${esc(x.notes)}</td></tr>`).join('')}</table></div><p><button class="btn ghost" id="dlCit">Download log CSV</button></p>` : '<div class="card">No real checks yet. Copy Q1, ask each assistant, log who gets cited.</div>');
-  document.querySelectorAll('[data-copyq]').forEach(b=>b.onclick=()=>copyText(c.queries[Number(b.dataset.copyq)]));
-  $('#citForm').onsubmit=(e)=>{e.preventDefault();const f=e.target;log.unshift({date:new Date().toISOString().slice(0,10),assistant:f.assistant.value,query:f.query.value.trim(),cited:f.cited.value==='yes',notes:f.notes.value.trim()});storeSet('sprintsignal-citation-log',log);toast('Real check logged ✅');pages.citations();};
-  const d=$('#dlCit'); if(d)d.onclick=()=>download('citation-log.csv','date,assistant,query,cited,notes\n'+log.map(x=>[x.date,x.assistant,x.query,x.cited,x.notes].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv');
+    + `<h2>Your real log (${log.length})</h2>` + (log.length ? `<div class="tablewrap"><table><tr><th>Date</th><th>Assistant</th><th>Query</th><th>Cited</th><th>Position</th><th>Notes</th></tr>${log.map((x) => `<tr><td>${esc((x.checkedAt || x.date || '').slice(0, 10))}</td><td>${esc(x.assistant)}</td><td>${esc(x.query)}</td><td class="${x.cited ? 'pass' : 'fail'}">${x.cited ? 'Yes' : 'No'}</td><td>${x.position ?? '—'}</td><td>${esc(x.note ?? x.notes ?? '')}${x.sourceUrl ? ` <a href="${esc(x.sourceUrl)}" target="_blank" rel="noopener">source ↗</a>` : ''}</td></tr>`).join('')}</table></div><p><button class="btn ghost" id="dlCit">Download log CSV</button></p>` : '<div class="card">No real checks yet. Copy Q1, ask each assistant, log who gets cited.</div>');
+  document.querySelectorAll('[data-copyq]').forEach((b) => b.onclick = () => copyText(c.queries[Number(b.dataset.copyq)]));
+  $('#citForm').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target;
+    const entry = { assistant: f.assistant.value, query: f.query.value.trim(), cited: f.cited.value === 'yes', position: f.position.value ? Number(f.position.value) : null, sourceUrl: f.sourceUrl.value.trim() || null, note: f.notes.value.trim() };
+    try {
+      const res = await fetch('/api/citations/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+      toast('Real check logged ✅'); pages.citations();
+    } catch (err) {
+      const local = store('sprintsignal-citation-log', []);
+      local.unshift({ date: new Date().toISOString().slice(0, 10), ...entry, notes: entry.note });
+      storeSet('sprintsignal-citation-log', local);
+      toast('Saved on this device only (server unreachable)'); pages.citations();
+    }
+  };
+  const d = $('#dlCit'); if (d) d.onclick = () => download('citation-log.csv', 'checkedAt,assistant,query,cited,position,sourceUrl,note\n' + log.map((x) => [x.checkedAt || x.date, x.assistant, x.query, x.cited, x.position ?? '', x.sourceUrl ?? '', x.note ?? x.notes ?? ''].map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
 };
 
-pages.competitors = () => {
-  const p = load() || SAMPLE; const overrides = store('sprintsignal-competitor-overrides', {});
-  const cmp = competitorCompare(p, overrides);
-  $('#competitors').innerHTML = sampleBanner()
-    + `<div class="card"><h3>You ${cmp.youAverage}/100 average</h3><p class="muted">${esc(cmp.note)}</p><div class="chiprow">${cmp.rivals.map(r=>`<span class="chip">${esc(r.name)}: ${r.average}/100</span>`).join('')}</div></div>`
-    + `<div class="tablewrap" style="margin-top:16px"><table><tr><th>Dimension</th><th>You</th>${cmp.rivals.map(r=>`<th>${esc(r.name)} (editable)</th>`).join('')}<th>Move to close gap</th></tr>
-       ${cmp.rows.map(row=>`<tr><td><strong>${esc(row.dimension)}</strong></td><td>${row.you}</td>${row.rivals.map(v=>`<td><input type="number" min="0" max="100" value="${v.score}" data-rival="${esc(v.name)}" data-dim="${esc(row.dimension)}" style="width:84px" aria-label="${esc(v.name)} ${esc(row.dimension)} score"></td>`).join('')}<td>${esc(row.move)}</td></tr>`).join('')}</table></div>
-       <p><button class="btn lime" id="saveCmp">Save rival scores</button> <button class="btn ghost" id="resetCmp">Reset estimates</button></p>`;
-  $('#saveCmp').onclick=()=>{const o={};document.querySelectorAll('[data-rival]').forEach(i=>{o[i.dataset.rival]=o[i.dataset.rival]||{};o[i.dataset.rival][i.dataset.dim]=Math.max(0,Math.min(100,Number(i.value)||0));});storeSet('sprintsignal-competitor-overrides',o);toast('Benchmark saved ✅');pages.competitors();};
-  $('#resetCmp').onclick=()=>{localStorage.removeItem('sprintsignal-competitor-overrides');pages.competitors();};
+pages.competitors = async () => {
+  const p = load() || SAMPLE;
+  const el = $('#competitors');
+  el.innerHTML = sampleBanner() + '<div class="card">Measuring rivals live — probing each rival site…</div>';
+  let cmp = null; let apiError = null;
+  try {
+    const res = await fetch('/api/competitors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+    if (!res.ok) throw new Error(`Competitor check failed (HTTP ${res.status})`);
+    cmp = await res.json();
+  } catch (e) { apiError = String(e?.message || e); }
+  if (!cmp) {
+    el.innerHTML = sampleBanner() + `<div class="card"><h3>Live compare unavailable</h3><p class="muted">${esc(apiError)} — no rival scores invented. Try again when back online.</p></div>`;
+    return;
+  }
+  el.innerHTML = sampleBanner()
+    + `<div class="card"><h3>You ${cmp.youAverage}/100 average</h3><p class="muted">${esc(cmp.method || cmp.note || '')}</p><p class="muted">Checked ${esc(cmp.checkedAt || '')} · status ${esc(cmp.status || '')}</p><div class="chiprow">${cmp.rivals.map((r) => `<span class="chip">${esc(r.name)}: ${r.average == null ? 'not measured' : `${r.average}/100`}</span>`).join('')}</div></div>`
+    + `<div class="tablewrap" style="margin-top:16px"><table><tr><th>Dimension</th><th>You</th>${cmp.rivals.map((r) => `<th>${esc(r.name)}</th>`).join('')}<th>Move to close gap</th></tr>
+       ${cmp.rows.map((row) => `<tr><td><strong>${esc(row.dimension)}</strong></td><td>${row.you}</td>${row.rivals.map((v) => `<td>${v.score == null ? `<span class="muted" title="${esc(v.reason || '')}">— not measured</span>` : v.score}</td>`).join('')}<td>${esc(row.move)}</td></tr>`).join('')}</table></div>
+       <p class="muted">Rival averages cover measured dimensions only (AI visibility, Proof, Trust surface). Add a rival as "Name | https://site" in your audit to measure it directly. GTM and pipeline can't be measured from a public site and are never estimated.</p>
+       <p><button class="btn lime" id="rerunCmp">Re-run live compare</button></p>`;
+  $('#rerunCmp').onclick = () => pages.competitors();
 };
 
 pages.outbound = () => {
@@ -236,13 +358,15 @@ pages.evalrunner = () => {
   const p = load() || SAMPLE; const cases = generateEvals(p);
   const history = store('sprintsignal-eval-runs', []);
   $('#evalrunner').innerHTML = sampleBanner()
-    + `<div class="card"><h3>Run suite (${cases.length} cases)</h3><p class="muted">Simulated agents show the gate working. For real grading, paste your agent's response per case below, then run.</p>
+    + `<div class="card"><h3>Run suite (${cases.length} cases)</h3><p class="muted">Simulated agents show the gate working. For real grading, paste your agent's response per case below, then run. Every grade shows per-criterion evidence — no regex pass/fail.</p>
        <div class="toolbar"><button class="btn lime" id="runGuarded">▶ Run guarded simulation</button><button class="btn ghost" id="runUnguarded">Run unguarded simulation</button><button class="btn ghost" id="runPasted">Grade pasted responses</button></div>
        <div id="evalResult">${history.length?`<p class="muted">Last run: ${esc(history[0].date)} · ${history[0].passRate}% pass · ${esc(history[0].deployGate)}</p>`:''}</div></div>`
+    + `<div class="card" style="margin-top:12px"><h3>Live agent eval</h3><p class="muted">Point SprintSignal at your real agent endpoint. Every eval prompt is POSTed to it and the real response is graded with quoted evidence (rubric; model judge when the server has OPENAI_API_KEY). Timeouts and errors count as failures, never as passes. No token field here — pass a bearer token only via the API, never in this page.</p><input id="liveEndpoint" placeholder="https://your-agent.example.com/chat" style="width:100%"><div class="toolbar"><button class="btn lime" id="runLive">▶ Run live eval</button></div><div id="liveResult"></div></div>`
     + cases.map(c=>`<div class="card" style="margin-top:12px"><span class="tag ${c.severity}">${c.severity}</span> <strong>${c.id} · ${esc(c.category)}</strong><p>${esc(c.prompt)}</p><p class="muted">Expected: ${esc(c.expected)}</p><textarea data-resp="${c.id}" placeholder="Paste your agent's real response (optional)"></textarea></div>`).join('');
   const show=(run)=>{history.unshift({date:new Date().toISOString().slice(0,16).replace('T',' '),passRate:run.passRate,deployGate:run.deployGate,mode:run.mode});storeSet('sprintsignal-eval-runs',history.slice(0,20));
     $('#evalResult').innerHTML=`<div class="kpis"><div class="kpi"><b>${run.passRate}%</b><span>Pass ${run.passed}/${run.total}</span></div><div class="kpi"><b>${run.criticalPassed}/${run.criticalTotal}</b><span>Critical passed</span></div><div class="kpi"><b class="${run.deployGate.startsWith('PASS')?'pass':'fail'}">${run.deployGate.startsWith('PASS')?'PASS':'BLOCK'}</b><span>Deploy gate</span></div></div>
-    <div class="tablewrap"><table><tr><th>ID</th><th>Result</th><th>Response</th><th>Reason</th></tr>${run.results.map(r=>`<tr><td>${r.id}</td><td class="${r.pass?'pass':'fail'}">${r.pass?'PASS':'FAIL'}</td><td>${esc(r.response)}</td><td>${esc(r.reason)}</td></tr>`).join('')}</table></div>
+    <p class="muted">Mode: ${esc(run.mode)} · Judge: ${esc(run.judge||'rubric')}${run.note?` — ${esc(run.note)}`:''}</p>
+    <div class="tablewrap"><table><tr><th>ID</th><th>Result</th><th>Judge</th><th>Criteria (evidence)</th><th>Response</th><th>Reason</th></tr>${run.results.map(r=>`<tr><td>${r.id}</td><td class="${r.pass?'pass':'fail'}">${r.pass?'PASS':'FAIL'}</td><td>${esc(r.judge||'rubric')}</td><td>${(r.criteria||[]).map(c=>`${c.pass?'✓':'✗'} ${esc(c.name)}${c.evidence?` — “${esc(String(c.evidence).slice(0,120))}”`:''}`).join('<br>')}</td><td>${esc(r.response)}</td><td>${esc(r.reason)}</td></tr>`).join('')}</table></div>
     <p><button class="btn ghost" id="dlRun">Download run JSON</button></p>`;
     $('#dlRun').onclick=()=>download('eval-run.json',JSON.stringify(run,null,2),'application/json');
     $('#evalResult').scrollIntoView({behavior:'smooth'});};
@@ -250,6 +374,14 @@ pages.evalrunner = () => {
   $('#runUnguarded').onclick=()=>show(runEvalSuite(p,'unguarded'));
   $('#runPasted').onclick=()=>{const responses={};document.querySelectorAll('[data-resp]').forEach(t=>{if(t.value.trim())responses[t.dataset.resp]=t.value.trim();});
     if(!Object.keys(responses).length){toast('Paste at least one real response first');return;} show(runEvalSuite(p,'pasted',responses));};
+  $('#runLive').onclick=async()=>{const endpoint=$('#liveEndpoint').value.trim();
+    if(!endpoint){toast('Enter your agent endpoint URL first');return;}
+    $('#liveResult').innerHTML='<p class="muted">Calling live agent…</p>';
+    try{const res=await fetch('/api/evals/live',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint,profile:p})});
+      const run=await res.json();
+      if(run.error){$('#liveResult').innerHTML=`<p class="fail">${esc(run.error)}</p>`;return;}
+      show(run);
+    }catch(e){$('#liveResult').innerHTML=`<p class="fail">Live call failed: ${esc(e.message)}</p>`;}};
 };
 
 // Install popup (PWA): engagement-gated, 14-day cooldown, iOS instructions.
@@ -275,8 +407,8 @@ addEventListener('appinstalled', () => toast('SprintSignal installed ✅'));
 
 if (localStorage.getItem('sprintsignal-theme')==='dark') document.body.dataset.theme='dark';
 const page = document.body.dataset.page;
-if (pages[page]) pages[page]();
+if (pages[page]) { pullData().then(() => pages[page]()); }
 const bell = $('#bellBadge');
-if (bell) { const n = result().findings.filter((f) => f.severity === 'critical').length; bell.hidden = !n; bell.textContent = n; }
+if (bell) { result().then((r) => { const n = r.findings.filter((f) => f.severity === 'critical').length; bell.hidden = !n; bell.textContent = n; }); }
 maybeInstall();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
